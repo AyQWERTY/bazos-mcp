@@ -49,4 +49,77 @@ describe('MCP Server Tools', () => {
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain('Invalid domain');
   });
+
+  it('search_ads with compact=true returns fewer fields in JSON', async () => {
+    const result = await client.callTool({
+      name: 'search_ads',
+      arguments: { domain: 'sk', query: 'test', limit: 5, compact: true },
+    });
+    expect(result.isError).toBeFalsy();
+    const ads = JSON.parse(result.content[0].text);
+    expect(ads[0]).not.toHaveProperty('image_thumbnail');
+    expect(ads[0]).not.toHaveProperty('views');
+    expect(ads[0]).toHaveProperty('id');
+    expect(ads[0]).toHaveProperty('title');
+  });
+
+  it('search_ads with format=markdown returns a markdown table', async () => {
+    const result = await client.callTool({
+      name: 'search_ads',
+      arguments: { domain: 'sk', query: 'test', limit: 5, format: 'markdown', compact: true },
+    });
+    expect(result.isError).toBeFalsy();
+    const text = result.content[0].text;
+    expect(text).toContain('| id | title | price_formatted | currency | locality | url |');
+    expect(text).toContain('|---|---|---|---|---|---|');
+  });
+
+  it('get_ad_detail returns full details', async () => {
+    const search = await client.callTool({
+      name: 'search_ads',
+      arguments: { domain: 'sk', query: 'test', limit: 1 },
+    });
+    expect(search.isError).toBeFalsy();
+    const ads = JSON.parse(search.content[0].text);
+    if (ads.length === 0) {
+      expect(true).toBe(true); // skip if no results
+      return;
+    }
+    const adId = ads[0].id;
+
+    const result = await client.callTool({
+      name: 'get_ad_detail',
+      arguments: { domain: 'sk', ad_id: adId },
+    });
+    expect(result.isError).toBeFalsy();
+    const detail = JSON.parse(result.content[0].text);
+    expect(detail.id).toBe(adId);
+    expect(detail.title).toBeDefined();
+    expect(detail.description).toBeDefined();
+  });
+
+  it('get_ad_detail with compact=true returns fewer fields', async () => {
+    const search = await client.callTool({
+      name: 'search_ads',
+      arguments: { domain: 'sk', query: 'test', limit: 1 },
+    });
+    expect(search.isError).toBeFalsy();
+    const ads = JSON.parse(search.content[0].text);
+    if (ads.length === 0) {
+      expect(true).toBe(true); // skip if no results
+      return;
+    }
+    const adId = ads[0].id;
+
+    const result = await client.callTool({
+      name: 'get_ad_detail',
+      arguments: { domain: 'sk', ad_id: adId, compact: true },
+    });
+    expect(result.isError).toBeFalsy();
+    const detail = JSON.parse(result.content[0].text);
+    expect(detail.id).toBe(adId);
+    expect(detail.title).toBeDefined();
+    expect(detail.images).toBeUndefined();
+    expect(detail.category).toBeUndefined();
+  });
 });

@@ -10,6 +10,7 @@ import {
 import { BazosClient } from './bazos-client.js';
 import { SECTIONS, SORT_TYPES, DEFAULTS } from './config.js';
 import type { Domain } from './config.js';
+import type { Ad } from './types.js';
 import { validateOffset, validateLimit, isValidSection, isValidSort } from './utils.js';
 
 const client = new BazosClient();
@@ -85,6 +86,15 @@ export function createServer(): Server {
                 type: 'number',
                 description: `Limit for pagination. Default: ${DEFAULTS.limit}. Must be a multiple of 20 up to 200.`,
               },
+              format: {
+                type: 'string',
+                enum: ['json', 'markdown'],
+                description: 'Output format. Default: json. Use markdown for a table.',
+              },
+              compact: {
+                type: 'boolean',
+                description: 'Show only essential columns (id, title, price, currency, locality, url). Default: false.',
+              },
             },
             required: ['domain'],
           },
@@ -103,6 +113,10 @@ export function createServer(): Server {
               ad_id: {
                 type: 'string',
                 description: 'The ad ID',
+              },
+              compact: {
+                type: 'boolean',
+                description: 'Show only essential columns (id, from, title, description, price, currency, locality, url, name, phone_id, email_id, views, reviews_count). Default: false.',
               },
             },
             required: ['domain', 'ad_id'],
@@ -190,11 +204,41 @@ export function createServer(): Server {
         }
 
         const ads = await client.searchAds(domain, searchParams);
+        const format = (args?.format as string | undefined) ?? 'json';
+        const compact = args?.compact === true;
+
+        const columns: (keyof Ad)[] = compact
+          ? ['id', 'title', 'price_formatted', 'currency', 'locality', 'url']
+          : ['id', 'from', 'title', 'price_formatted', 'currency', 'locality', 'topped', 'url', 'views', 'image_thumbnail', 'favourite'];
+        const filteredAds = ads.map((ad) => {
+          const result: Partial<Ad> = {};
+          for (const col of columns) {
+            result[col] = ad[col];
+          }
+          return result as Ad;
+        });
+
+        if (format === 'markdown') {
+          const header = '| ' + columns.join(' | ') + ' |';
+          const sep = '|' + columns.map(() => '---').join('|') + '|';
+          const rows = filteredAds.map((ad) =>
+            '| ' + columns.map((c) => (ad[c] ?? '').toString()).join(' | ') + ' |'
+          );
+          return {
+            content: [
+              {
+                type: 'text',
+                text: [header, sep, ...rows].join('\n'),
+              },
+            ],
+          };
+        }
+
         return {
           content: [
             {
               type: 'text',
-              text: JSON.stringify(ads, null, 2),
+              text: JSON.stringify(filteredAds, null, 2),
             },
           ],
         };
@@ -229,6 +273,32 @@ export function createServer(): Server {
         }
 
         const detail = await client.getAdDetail(domain, adId);
+        const compact = args?.compact === true;
+        if (compact) {
+          const compactDetail = {
+            id: detail.id,
+            from: detail.from,
+            title: detail.title,
+            description: detail.description,
+            price_formatted: detail.price_formatted,
+            currency: detail.currency,
+            locality: detail.locality,
+            url: detail.url,
+            name: detail.name,
+            phone_id: detail.phone_id,
+            email_id: detail.email_id,
+            views: detail.views,
+            user_reviews_count: detail.user_reviews_count,
+          };
+          return {
+            content: [
+              {
+                type: 'text',
+                text: JSON.stringify(compactDetail, null, 2),
+              },
+            ],
+          };
+        }
         return {
           content: [
             {
