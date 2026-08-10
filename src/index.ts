@@ -19,8 +19,11 @@ export {
 } from './utils.js';
 
 import { startServer } from './tools.js';
+import { fileURLToPath } from 'url';
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+const __filename = fileURLToPath(import.meta.url);
+
+if (process.argv[1] === __filename) {
   startServer().catch((error) => {
     console.error('Fatal error starting server:', error);
     process.exit(1);
