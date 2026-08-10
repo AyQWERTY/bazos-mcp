@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { createServer } from '../src/tools.js';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import type { CallToolResult, TextContent } from '@modelcontextprotocol/sdk/types.js';
 
 describe('MCP Server Tools', () => {
   let client: Client;
@@ -29,7 +30,7 @@ describe('MCP Server Tools', () => {
       arguments: { domain: 'de' },
     });
     expect(result.isError).toBe(true);
-    expect(result.content[0].text).toContain('Invalid domain');
+    expect(((result.content as CallToolResult['content'])[0] as TextContent).text).toContain('Invalid domain');
   });
 
   it('get_ad_detail returns error for missing ad_id', async () => {
@@ -38,7 +39,7 @@ describe('MCP Server Tools', () => {
       arguments: { domain: 'cz' },
     });
     expect(result.isError).toBe(true);
-    expect(result.content[0].text).toContain('Missing ad_id');
+    expect(((result.content as CallToolResult['content'])[0] as TextContent).text).toContain('Missing ad_id');
   });
 
   it('get_user_ratings returns error for invalid domain', async () => {
@@ -47,7 +48,7 @@ describe('MCP Server Tools', () => {
       arguments: { domain: 'fr' },
     });
     expect(result.isError).toBe(true);
-    expect(result.content[0].text).toContain('Invalid domain');
+    expect(((result.content as CallToolResult['content'])[0] as TextContent).text).toContain('Invalid domain');
   });
 
   it('search_ads with compact=true returns fewer fields in JSON', async () => {
@@ -56,7 +57,7 @@ describe('MCP Server Tools', () => {
       arguments: { domain: 'sk', query: 'test', limit: 5, compact: true },
     });
     expect(result.isError).toBeFalsy();
-    const ads = JSON.parse(result.content[0].text);
+    const ads = JSON.parse(((result.content as CallToolResult['content'])[0] as TextContent).text);
     expect(ads[0]).not.toHaveProperty('image_thumbnail');
     expect(ads[0]).not.toHaveProperty('views');
     expect(ads[0]).toHaveProperty('id');
@@ -69,7 +70,7 @@ describe('MCP Server Tools', () => {
       arguments: { domain: 'sk', query: 'test', limit: 5, format: 'markdown', compact: true },
     });
     expect(result.isError).toBeFalsy();
-    const text = result.content[0].text;
+    const text = ((result.content as CallToolResult['content'])[0] as TextContent).text;
     expect(text).toContain('| id | title | price_formatted | currency | locality | url |');
     expect(text).toContain('|---|---|---|---|---|---|');
   });
@@ -80,7 +81,7 @@ describe('MCP Server Tools', () => {
       arguments: { domain: 'sk', query: 'test', limit: 1 },
     });
     expect(search.isError).toBeFalsy();
-    const ads = JSON.parse(search.content[0].text);
+    const ads = JSON.parse(((search.content as CallToolResult['content'])[0] as TextContent).text);
     if (ads.length === 0) {
       expect(true).toBe(true); // skip if no results
       return;
@@ -92,7 +93,7 @@ describe('MCP Server Tools', () => {
       arguments: { domain: 'sk', ad_id: adId },
     });
     expect(result.isError).toBeFalsy();
-    const detail = JSON.parse(result.content[0].text);
+    const detail = JSON.parse(((result.content as CallToolResult['content'])[0] as TextContent).text);
     expect(detail.id).toBe(adId);
     expect(detail.title).toBeDefined();
     expect(detail.description).toBeDefined();
@@ -104,7 +105,7 @@ describe('MCP Server Tools', () => {
       arguments: { domain: 'sk', query: 'test', limit: 1 },
     });
     expect(search.isError).toBeFalsy();
-    const ads = JSON.parse(search.content[0].text);
+    const ads = JSON.parse(((search.content as CallToolResult['content'])[0] as TextContent).text);
     if (ads.length === 0) {
       expect(true).toBe(true); // skip if no results
       return;
@@ -116,7 +117,7 @@ describe('MCP Server Tools', () => {
       arguments: { domain: 'sk', ad_id: adId, compact: true },
     });
     expect(result.isError).toBeFalsy();
-    const detail = JSON.parse(result.content[0].text);
+    const detail = JSON.parse(((result.content as CallToolResult['content'])[0] as TextContent).text);
     expect(detail.id).toBe(adId);
     expect(detail.title).toBeDefined();
     expect(detail.images).toBeUndefined();
