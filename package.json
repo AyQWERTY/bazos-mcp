@@ -1,7 +1,7 @@
 {
-  "name": "@andrijdavid/bazos-mcp",
-  "version": "0.1.3",
-  "mcpName": "io.github.andrijdavid/bazos-mcp",
+  "name": "@ay_qwerty/bazos-mcp",
+  "version": "0.1.4",
+  "mcpName": "io.github.AyQWERTY/bazos-mcp",
   "description": "MCP server for interacting with Bazos.cz, Bazos.sk, Bazos.at, and Bazos.pl",
   "keywords": [
     "mcp",
@@ -16,10 +16,10 @@
   "license": "AGPL-3.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/andrijdavid/bazos-mcp.git"
+    "url": "git+https://github.com/AyQWERTY/bazos-mcp.git"
   },
   "bugs": {
-    "url": "https://github.com/andrijdavid/bazos-mcp/issues"
+    "url": "https://github.com/AyQWERTY/bazos-mcp/issues"
   },
   "homepage": "https://github.com/andrijdavid/bazos-mcp#readme",
   "type": "module",

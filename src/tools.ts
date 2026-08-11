@@ -24,8 +24,8 @@ const SORT_DESCRIPTION = SORT_TYPES.join(', ');
 export function createServer(): Server {
   const server = new Server(
     {
-      name: '@andrijdavid/bazos-mcp',
-      version: '0.1.0',
+      name: '@ay_qwerty/bazos-mcp',
+      version: '0.1.4',
     },
     {
       capabilities: {

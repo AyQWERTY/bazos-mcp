@@ -1,10 +1,10 @@
 # Bazos-MCP
 
-[![npm version](https://img.shields.io/npm/v/@andrijdavid/bazos-mcp.svg)](https://www.npmjs.com/package/@andrijdavid/bazos-mcp)
-[![npm downloads](https://img.shields.io/npm/dm/@andrijdavid/bazos-mcp.svg)](https://www.npmjs.com/package/@andrijdavid/bazos-mcp)
-[![License: AGPL-3.0](https://img.shields.io/npm/l/@andrijdavid/bazos-mcp.svg)](./LICENSE)
-[![Release](https://github.com/andrijdavid/bazos-mcp/actions/workflows/release.yml/badge.svg)](https://github.com/andrijdavid/bazos-mcp/actions/workflows/release.yml)
-[![Node.js](https://img.shields.io/node/v/@andrijdavid/bazos-mcp.svg)](https://nodejs.org)
+[![npm version](https://img.shields.io/npm/v/@ay_qwerty/bazos-mcp.svg)](https://www.npmjs.com/package/@ay_qwerty/bazos-mcp)
+[![npm downloads](https://img.shields.io/npm/dm/@ay_qwerty/bazos-mcp.svg)](https://www.npmjs.com/package/@ay_qwerty/bazos-mcp)
+[![License: AGPL-3.0](https://img.shields.io/npm/l/@ay_qwerty/bazos-mcp.svg)](./LICENSE)
+[![Release](https://github.com/AyQWERTY/bazos-mcp/actions/workflows/release.yml/badge.svg)](https://github.com/AyQWERTY/bazos-mcp/actions/workflows/release.yml)
+[![Node.js](https://img.shields.io/node/v/@ay_qwerty/bazos-mcp.svg)](https://nodejs.org)
 
 MCP server for interacting with [Bazos.cz](https://www.bazos.cz), [Bazos.sk](https://www.bazos.sk), [Bazos.at](https://www.bazos.at), and [Bazos.pl](https://www.bazos.pl).
 
@@ -19,7 +19,7 @@ MCP server for interacting with [Bazos.cz](https://www.bazos.cz), [Bazos.sk](htt
 ## Installation
 
 ```bash
-npm install -g @andrijdavid/bazos-mcp
+npm install -g @ay_qwerty/bazos-mcp
 ```
 
 ## Usage
@@ -31,7 +31,7 @@ Add to your MCP client configuration (e.g. Claude Desktop):
   "mcpServers": {
     "bazos": {
       "command": "npx",
-      "args": ["-y", "@andrijdavid/bazos-mcp"]
+      "args": ["-y", "@ay_qwerty/bazos-mcp"]
     }
   }
 }
@@ -53,6 +53,8 @@ Arguments:
 - `latitude` / `longitude`: Required when sort is `distance`
 - `offset`: Pagination offset (multiples of 20)
 - `limit`: Page size (multiples of 20, max 200)
+- `format`: Output format — `json` (default) or `markdown` (table)
+- `compact`: Show only essential columns — `id`, `title`, `price`, `currency`, `locality`, `url`
 
 ### get_ad_detail
 
@@ -61,6 +63,7 @@ Get full details for an ad.
 Arguments:
 - `domain`: `"cz"`, `"sk"`, `"at"`, or `"pl"`
 - `ad_id`: The ad ID
+- `compact`: Show only essential fields — `id`, `from`, `title`, `description`, `price`, `currency`, `locality`, `url`, `name`, `phone_id`, `email_id`, `views`, `reviews_count`
 
 ### get_user_ratings
 
