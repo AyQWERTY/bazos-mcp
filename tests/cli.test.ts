@@ -1,48 +1,60 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2024 Andrij David <andrijdavid@gmail.com>
 
-import { describe, it, expect, beforeAll } from 'vitest';
-import { execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, symlinkSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { describe, it, expect, beforeAll } from "vitest";
+import { execFileSync, spawn } from "node:child_process";
+import { mkdtempSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 
-const entry = resolve('dist/index.js');
+const entry = resolve("dist/index.js");
 
-describe('CLI entrypoint', () => {
+describe("CLI entrypoint", () => {
   beforeAll(() => {
-    execFileSync('npm', ['run', 'build'], { stdio: 'ignore' });
+    // shell: true so Windows resolves npm.cmd
+    execFileSync("npm", ["run", "build"], { stdio: "ignore", shell: true });
   }, 120_000);
 
   // npm/npx install bin as a symlink, so this is the invocation that matters
-  it('serves stdio when launched through a symlink', async () => {
-    const link = join(mkdtempSync(join(tmpdir(), 'bazos-bin-')), 'bazos-mcp');
-    symlinkSync(entry, link);
+  it("serves stdio when launched through a symlink", async (ctx) => {
+    const link = join(mkdtempSync(join(tmpdir(), "bazos-bin-")), "bazos-mcp");
+    try {
+      symlinkSync(entry, link);
+    } catch (error) {
+      // Windows without admin rights or Developer Mode cannot create symlinks
+      if ((error as { code?: string }).code === "EPERM") ctx.skip();
+      throw error;
+    }
 
-    const child = spawn(link, [], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(link, [], { stdio: ["pipe", "pipe", "pipe"] });
     child.stdin.write(
       JSON.stringify({
-        jsonrpc: '2.0',
+        jsonrpc: "2.0",
         id: 1,
-        method: 'initialize',
+        method: "initialize",
         params: {
-          protocolVersion: '2024-11-05',
+          protocolVersion: "2024-11-05",
           capabilities: {},
-          clientInfo: { name: 'test', version: '1' },
+          clientInfo: { name: "test", version: "1" },
         },
-      }) + '\n',
+      }) + "\n",
     );
 
     const line = await new Promise<string>((done, fail) => {
-      let buf = '';
-      child.stdout.on('data', (d) => {
+      let buf = "";
+      child.stdout.on("data", (d) => {
         buf += d;
-        if (buf.includes('\n')) done(buf.slice(0, buf.indexOf('\n')));
+        if (buf.includes("\n")) done(buf.slice(0, buf.indexOf("\n")));
       });
-      child.on('exit', (code) => fail(new Error(`exited with ${code} before responding`)));
-      setTimeout(() => fail(new Error('timed out waiting for response')), 10_000);
+      child.on("exit", (code) =>
+        fail(new Error(`exited with ${code} before responding`)),
+      );
+      setTimeout(
+        () => fail(new Error("timed out waiting for response")),
+        10_000,
+      );
     }).finally(() => child.kill());
 
-    expect(JSON.parse(line).result.protocolVersion).toBe('2024-11-05');
+    expect(JSON.parse(line).result.protocolVersion).toBe("2024-11-05");
   }, 20_000);
 });
