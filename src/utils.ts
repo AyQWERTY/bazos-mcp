@@ -2,7 +2,7 @@
 // Copyright (C) 2024 Andrij David <andrijdavid@gmail.com>
 
 import { DEFAULTS, LIMITS, type SectionCode, type SortType } from './config.js';
-import type { SearchParams } from './types.js';
+import type { LocationSuggestion, SearchParams } from './types.js';
 
 export function buildSearchUrl(
   baseUrl: string,
@@ -64,6 +64,19 @@ export function buildAdDetailUrl(baseUrl: string, adId: string): string {
   url.searchParams.set('ad_id', adId);
   url.searchParams.set('edit', 'false');
   return url.toString();
+}
+
+export function parseLocationSuggestions(html: string): LocationSuggestion[] {
+  const suggestions = new Map<string, LocationSuggestion>();
+  // Only a place row sets a value. This skips the "near me" row, which is not a place.
+  for (const [, postcode, cell] of html.matchAll(/\.value='([^']*)'[^>]*>([\s\S]*?)<\/td>/g)) {
+    const text = cell.replace(/<[^>]*>/g, '').trim();
+    const label = text.startsWith(postcode)
+      ? text.slice(postcode.length).replace(/^\s*-\s*/, '')
+      : text;
+    suggestions.set(JSON.stringify([postcode, label]), { postcode, label });
+  }
+  return [...suggestions.values()];
 }
 
 export function validateOffset(value: number): number {

@@ -42,6 +42,7 @@ export const API_PATHS = {
   ads: '/api/v1/ads.php',
   adDetail: '/api/v1/ad-detail-2.php',
   ratings: '/api/v1/ratings.php',
+  suggestLocations: '/suggestpsc.php',
 } as const;
 
 export const DEFAULTS = {

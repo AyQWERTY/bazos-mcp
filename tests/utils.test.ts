@@ -5,6 +5,7 @@ import {
   validateOffset,
   validateLimit,
   validateRadius,
+  parseLocationSuggestions,
   isValidSection,
   isValidSort,
 } from '../src/utils.js';
@@ -83,6 +84,40 @@ describe('buildAdDetailUrl', () => {
   it('builds ad detail URL correctly', () => {
     const url = buildAdDetailUrl('https://www.bazos.cz', '123456');
     expect(url).toBe('https://www.bazos.cz/api/v1/ad-detail-2.php?ad_id=123456&edit=false');
+  });
+});
+
+describe('parseLocationSuggestions', () => {
+  const nearMe = '<tr><td class="act" onclick="getLocation();"><b>Inzeráty v okolí</b></td></tr>';
+  const row = (postcode: string, text: string) =>
+    `<tr><td class="act" onclick="document.getElementById('hlokalita').value='${postcode}';document.forms['formt'].submit()">${text}</td></tr>`;
+  const table = (...rows: string[]) =>
+    `<table cellpadding="3" cellspacing="0" class="tablenaspsc">${rows.join('')}</table>`;
+
+  it('skips the "near me" row, strips nested tags and keeps a shared postcode once per label', () => {
+    const html = table(
+      nearMe,
+      row('60200', '<b>60200 - <b>Brno</b> - Brno</b>'),
+      row('61200', '61200 - <b>Brno</b>-Lesná - Brno-město'),
+      row('61200', '61200 - <b>Brno</b>-Královo Pole - Brno-město'),
+      row('61200', '61200 - <b>Brno</b>-Lesná - Brno-město'),
+    );
+    expect(parseLocationSuggestions(html)).toEqual([
+      { postcode: '60200', label: 'Brno - Brno' },
+      { postcode: '61200', label: 'Brno-Lesná - Brno-město' },
+      { postcode: '61200', label: 'Brno-Královo Pole - Brno-město' },
+    ]);
+  });
+
+  it('keeps the hyphen of a Polish postcode', () => {
+    const html = table(nearMe, row('00-002', '00-002 - <b>Warszawa</b> - Warszawa'));
+    expect(parseLocationSuggestions(html)).toEqual([
+      { postcode: '00-002', label: 'Warszawa - Warszawa' },
+    ]);
+  });
+
+  it('returns an empty array without a match', () => {
+    expect(parseLocationSuggestions(`</table>${table(nearMe)}`)).toEqual([]);
   });
 });
 

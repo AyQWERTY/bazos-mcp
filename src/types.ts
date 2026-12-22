@@ -75,6 +75,11 @@ export interface UserRating {
   [key: string]: unknown;
 }
 
+export interface LocationSuggestion {
+  postcode: string;
+  label: string;
+}
+
 export interface SearchParams {
   offset?: number;
   limit?: number;

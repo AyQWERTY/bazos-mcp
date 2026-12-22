@@ -82,6 +82,7 @@ export function createServer(): Server {
                 type: 'string',
                 description:
                   'Search within a radius of this place: a postcode or a city name. ' +
+                  'Use suggest_locations to find or check a place. ' +
                   'An unknown place is ignored, and the result then covers the whole country. ' +
                   'With sort distance and coordinates, the radius is measured from latitude and longitude instead.',
               },
@@ -108,6 +109,28 @@ export function createServer(): Server {
               },
             },
             required: ['domain'],
+          },
+        },
+        {
+          name: 'suggest_locations',
+          description:
+            'Find postcodes by place name, or check a postcode, on Bazos.cz, Bazos.sk, Bazos.at, or Bazos.pl. ' +
+            'Returns a list of postcodes with labels. Use a postcode as location in search_ads. ' +
+            'Matches can be partial, and the best one is not always first, so check the label.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              domain: {
+                type: 'string',
+                enum: ['cz', 'sk', 'at', 'pl'],
+                description: 'Domain: cz, sk, at, or pl',
+              },
+              query: {
+                type: 'string',
+                description: 'Place name or postcode',
+              },
+            },
+            required: ['domain', 'query'],
           },
         },
         {
@@ -269,6 +292,45 @@ export function createServer(): Server {
             {
               type: 'text',
               text: JSON.stringify(filteredAds, null, 2),
+            },
+          ],
+        };
+      }
+
+      if (name === 'suggest_locations') {
+        const domain = (args?.domain as string) as Domain;
+        const query = String(args?.query ?? '').trim();
+
+        if (!domain || !['cz', 'sk', 'at', 'pl'].includes(domain)) {
+          return {
+            content: [
+              {
+                type: 'text',
+                text: 'Invalid domain. Use "cz", "sk", "at", or "pl".',
+              },
+            ],
+            isError: true,
+          };
+        }
+
+        if (!query) {
+          return {
+            content: [
+              {
+                type: 'text',
+                text: 'Missing query.',
+              },
+            ],
+            isError: true,
+          };
+        }
+
+        const locations = await client.suggestLocations(domain, query);
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify(locations, null, 2),
             },
           ],
         };

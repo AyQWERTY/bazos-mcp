@@ -23,6 +23,7 @@ describe('MCP Server Tools', () => {
     expect(names).toContain('search_ads');
     expect(names).toContain('get_ad_detail');
     expect(names).toContain('get_user_ratings');
+    expect(names).toContain('suggest_locations');
   });
 
   it('search_ads returns error for invalid domain', async () => {
@@ -192,6 +193,42 @@ describe('MCP Server Tools', () => {
       const [notice, table] = await search({ radius_km: 10, format: 'markdown' });
       expect(notice).toContain('radius_km was ignored');
       expect(table.startsWith('| id |')).toBe(true);
+    });
+  });
+
+  describe('suggest_locations', () => {
+    const html =
+      `<table><tr><td class="act" onclick="getLocation();"><b>Inzeráty v okolí</b></td></tr>` +
+      `<tr><td class="act" onclick="document.getElementById('hlokalita').value='60200';document.forms['formt'].submit()">` +
+      `<b>60200 - <b>Brno</b> - Brno</b></td></tr></table>`;
+
+    beforeEach(() => {
+      vi.spyOn(RateLimiter.prototype, 'throttle').mockResolvedValue();
+      vi.spyOn(global, 'fetch').mockImplementation(() => Promise.resolve(new Response(html)));
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('returns postcodes with labels', async () => {
+      const result = await client.callTool({
+        name: 'suggest_locations',
+        arguments: { domain: 'cz', query: 'Brno' },
+      });
+      expect(result.isError).toBeFalsy();
+      const text = ((result.content as CallToolResult['content'])[0] as TextContent).text;
+      expect(JSON.parse(text)).toEqual([{ postcode: '60200', label: 'Brno - Brno' }]);
+    });
+
+    it.each([undefined, '', '  '])('returns an error for the query %j', async (query) => {
+      const result = await client.callTool({
+        name: 'suggest_locations',
+        arguments: { domain: 'cz', query },
+      });
+      expect(result.isError).toBe(true);
+      expect(((result.content as CallToolResult['content'])[0] as TextContent).text).toBe('Missing query.');
+      expect(fetch).not.toHaveBeenCalled();
     });
   });
 });

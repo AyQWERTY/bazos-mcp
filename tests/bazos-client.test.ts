@@ -63,4 +63,47 @@ describe('BazosClient', () => {
 
     fetchSpy.mockRestore();
   });
+
+  it('posts the location query as a form with the client headers', async () => {
+    const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue(new Response(''));
+
+    await client.suggestLocations('pl', 'Warszawa');
+
+    const [url, init] = fetchSpy.mock.lastCall!;
+    const request = new Request(url, init);
+    expect(request.url).toBe('https://www.bazos.pl/suggestpsc.php');
+    expect(request.method).toBe('POST');
+    expect(request.headers.get('content-type')).toContain('application/x-www-form-urlencoded');
+    expect(request.headers.get('user-agent')).toContain('bazos');
+    expect(request.headers.get('x-deviceid')).toMatch(/^\d{8}$/);
+    expect(await request.text()).toBe('qnaspsc=Warszawa');
+
+    fetchSpy.mockRestore();
+  });
+
+  it.each([
+    ['110 00', '11000'],
+    ['00-002', '00-002'],
+    ['Ceske Budejovice', 'Ceske Budejovice'],
+    ['Praha 1', 'Praha 1'],
+  ])('searches the location query "%s" as "%s"', async (query, sent) => {
+    const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue(new Response(''));
+
+    await client.suggestLocations('cz', query);
+
+    const body = fetchSpy.mock.lastCall![1]?.body as URLSearchParams;
+    expect(body.get('qnaspsc')).toBe(sent);
+
+    fetchSpy.mockRestore();
+  });
+
+  it('throws on HTTP error from the location autocomplete', async () => {
+    const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue(
+      new Response('', { status: 500, statusText: 'Server Error' })
+    );
+
+    await expect(client.suggestLocations('cz', 'Brno')).rejects.toThrow('HTTP 500');
+
+    fetchSpy.mockRestore();
+  });
 });
