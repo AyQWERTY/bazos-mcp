@@ -66,8 +66,12 @@ describe('validateOffset', () => {
     expect(validateOffset(-10)).toBe(0);
   });
 
-  it('clamps to max offset', () => {
-    expect(validateOffset(300)).toBe(200);
+  it('keeps large offsets', () => {
+    expect(validateOffset(1000)).toBe(1000);
+  });
+
+  it('floors fractional offsets', () => {
+    expect(validateOffset(40.7)).toBe(40);
   });
 
   it('returns valid offset as-is', () => {

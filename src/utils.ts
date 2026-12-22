@@ -61,8 +61,7 @@ export function buildAdDetailUrl(baseUrl: string, adId: string): string {
 }
 
 export function validateOffset(value: number): number {
-  const v = Math.max(0, Math.floor(value));
-  return Math.min(v, LIMITS.maxOffset);
+  return Math.max(0, Math.floor(value));
 }
 
 export function validateLimit(value: number): number {

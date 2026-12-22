@@ -55,6 +55,5 @@ export const DEFAULTS = {
 export const LIMITS = {
   maxLimit: 200,
   limitIncrement: 20,
-  maxOffset: 200,
   offsetIncrement: 20,
 } as const;
