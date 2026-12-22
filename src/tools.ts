@@ -9,7 +9,8 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { BazosClient } from './bazos-client.js';
 import { DOMAINS, SECTIONS, SORT_TYPES, DEFAULTS, LIMITS } from './config.js';
-import { SEARCH_FIELDS, selectAdDetail, selectRating, selectSearchAd } from './fields.js';
+import { LOCATION_FIELDS, RATING_FIELDS, SEARCH_FIELDS, selectAdDetail, selectRating, selectSearchAd } from './fields.js';
+import { toFieldLines, toTsv } from './format.js';
 import { validateOffset, validateLimit, isValidSection, isValidSort, isValidDomain } from './utils.js';
 
 const client = new BazosClient();
@@ -25,10 +26,17 @@ const DOMAIN_CODES = Object.keys(DOMAINS);
 const FROM_DESCRIPTION =
   'The from field is the publication date. TOP means a topped ad, for which Bazos gives no publication date.';
 
+const TSV_DESCRIPTION =
+  'The result is TSV: a header row with the field names, then one row per item. Only a header row means no results.';
+
 const INVALID_DOMAIN_RESULT = {
   content: [{ type: 'text' as const, text: 'Invalid domain. Use "cz", "sk", "at", or "pl".' }],
   isError: true,
 };
+
+function textResult(text: string, notices: string[] = []) {
+  return { content: [...notices, text].map((block) => ({ type: 'text' as const, text: block })) };
+}
 
 export function createServer(): Server {
   const server = new Server(
@@ -51,7 +59,7 @@ export function createServer(): Server {
           description:
             'Search ads on Bazos.cz, Bazos.sk, Bazos.at, or Bazos.pl. ' +
             'Returns a list of ads matching the criteria. ' +
-            FROM_DESCRIPTION,
+            `${TSV_DESCRIPTION} ${FROM_DESCRIPTION}`,
           inputSchema: {
             type: 'object',
             properties: {
@@ -108,11 +116,6 @@ export function createServer(): Server {
                 type: 'number',
                 description: `Limit for pagination. Default: ${DEFAULTS.limit}. Must be a multiple of 20 up to ${LIMITS.maxLimit}.`,
               },
-              format: {
-                type: 'string',
-                enum: ['json', 'markdown'],
-                description: 'Output format. Default: json. Use markdown for a table.',
-              },
             },
             required: ['domain'],
           },
@@ -121,8 +124,9 @@ export function createServer(): Server {
           name: 'suggest_locations',
           description:
             'Find postcodes by place name, or check a postcode, on Bazos.cz, Bazos.sk, Bazos.at, or Bazos.pl. ' +
-            'Returns a list of postcodes with labels. Use a postcode as location in search_ads. ' +
-            'Matches can be partial, and the best one is not always first, so check the label.',
+            'Returns postcodes with labels. Use a postcode as location in search_ads. ' +
+            'Matches can be partial, and the best one is not always first, so check the label. ' +
+            TSV_DESCRIPTION,
           inputSchema: {
             type: 'object',
             properties: {
@@ -144,6 +148,7 @@ export function createServer(): Server {
           description:
             'Get detailed information about a specific ad by its ID. ' +
             'images_count gives the number of photos, and include_images returns the links. ' +
+            'The result has one "field: value" line per field. The description comes last, on the lines after "description:". ' +
             FROM_DESCRIPTION,
           inputSchema: {
             type: 'object',
@@ -159,7 +164,7 @@ export function createServer(): Server {
               },
               include_images: {
                 type: 'boolean',
-                description: 'Return the links to the photos in images. Default: false.',
+                description: 'Return the links to the photos in images, one per line. Default: false.',
               },
             },
             required: ['domain', 'ad_id'],
@@ -167,7 +172,7 @@ export function createServer(): Server {
         },
         {
           name: 'get_user_ratings',
-          description: 'Get user ratings by phone ID and/or email ID.',
+          description: `Get user ratings by phone ID and/or email ID. ${TSV_DESCRIPTION}`,
           inputSchema: {
             type: 'object',
             properties: {
@@ -257,37 +262,9 @@ export function createServer(): Server {
         if (sort === 'distance' && (latitude === undefined || longitude === undefined)) {
           notices.push('sort distance was not applied because it needs both latitude and longitude. The ads come in the order of sort date.');
         }
-        const noticeBlocks = notices.map((text) => ({ type: 'text' as const, text }));
 
         const ads = (await client.searchAds(domain, searchParams)).map(selectSearchAd);
-        const format = (args?.format as string | undefined) ?? 'json';
-
-        if (format === 'markdown') {
-          const header = '| ' + SEARCH_FIELDS.join(' | ') + ' |';
-          const sep = '|' + SEARCH_FIELDS.map(() => '---').join('|') + '|';
-          const rows = ads.map((ad) =>
-            '| ' + SEARCH_FIELDS.map((c) => (ad[c] ?? '').toString()).join(' | ') + ' |'
-          );
-          return {
-            content: [
-              ...noticeBlocks,
-              {
-                type: 'text',
-                text: [header, sep, ...rows].join('\n'),
-              },
-            ],
-          };
-        }
-
-        return {
-          content: [
-            ...noticeBlocks,
-            {
-              type: 'text',
-              text: JSON.stringify(ads, null, 2),
-            },
-          ],
-        };
+        return textResult(toTsv(SEARCH_FIELDS, ads), notices);
       }
 
       if (name === 'suggest_locations') {
@@ -311,14 +288,7 @@ export function createServer(): Server {
         }
 
         const locations = await client.suggestLocations(domain, query);
-        return {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify(locations, null, 2),
-            },
-          ],
-        };
+        return textResult(toTsv(LOCATION_FIELDS, locations));
       }
 
       if (name === 'get_ad_detail') {
@@ -343,14 +313,7 @@ export function createServer(): Server {
 
         const detail = await client.getAdDetail(domain, adId);
         const fields = selectAdDetail(detail, args?.include_images === true);
-        return {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify(fields, null, 2),
-            },
-          ],
-        };
+        return textResult(toFieldLines(fields));
       }
 
       if (name === 'get_user_ratings') {
@@ -370,14 +333,7 @@ export function createServer(): Server {
           phone_id: phone,
           email_id: email,
         });
-        return {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify(ratings.map(selectRating), null, 2),
-            },
-          ],
-        };
+        return textResult(toTsv(RATING_FIELDS, ratings.map(selectRating)));
       }
 
       return {

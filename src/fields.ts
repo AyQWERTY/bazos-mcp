@@ -12,7 +12,9 @@ const DETAIL_FIELDS = [
   'images_count', 'images', 'description',
 ] as const;
 
-const RATING_FIELDS = ['name', 'type', 'from', 'message'] as const;
+export const RATING_FIELDS = ['name', 'type', 'from', 'message'] as const;
+
+export const LOCATION_FIELDS = ['postcode', 'label'] as const;
 
 const LONG_DATE = /^[A-Z][a-z]{2}, (\d{2}) ([A-Z][a-z]{2}) (\d{4}) (\d{2}:\d{2}:\d{2}) [+-]\d{4}$/;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

@@ -41,6 +41,8 @@ Add to your MCP client configuration (e.g. Claude Desktop):
 
 ## Tools
 
+`search_ads`, `suggest_locations`, and `get_user_ratings` return lists as TSV. The first row has the field names, and each other row is one item. Only a header row means no results. `get_ad_detail` returns a list of `field: value` lines, with the description last.
+
 ### search_ads
 
 Search ads with filters.
@@ -57,7 +59,6 @@ Arguments:
 - `radius_km`: Radius around `location` in whole km (default 25). `0` means the exact postcode only.
 - `offset`: Pagination offset (multiples of 20)
 - `limit`: Page size (multiples of 20, max 180)
-- `format`: Output format — `json` (default) or `markdown` (table)
 
 Each ad has `id`, `title`, `price_formatted`, `locality`, `from`, `views`, and `url`. `from` is the publication date. For a topped ad, `from` is `TOP` because Bazos gives no publication date.
 
@@ -76,7 +77,7 @@ Get the details of an ad. `images_count` is the number of photos. `from` is the 
 Arguments:
 - `domain`: `"cz"`, `"sk"`, `"at"`, or `"pl"`
 - `ad_id`: The ad ID
-- `include_images`: Also return the links to the photos in `images` (default `false`)
+- `include_images`: Also return the links to the photos in `images`, one per line (default `false`)
 
 ### get_user_ratings
 

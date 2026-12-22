@@ -5,6 +5,8 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { CallToolResult, TextContent } from '@modelcontextprotocol/sdk/types.js';
 
+const firstId = (tsv: string) => tsv.split('\n')[1]?.split('\t')[0];
+
 describe('MCP Server Tools', () => {
   let client: Client;
 
@@ -53,15 +55,14 @@ describe('MCP Server Tools', () => {
     expect(((result.content as CallToolResult['content'])[0] as TextContent).text).toContain('Invalid domain');
   });
 
-  it('search_ads with format=markdown returns a markdown table', async () => {
+  it('search_ads returns TSV', async () => {
     const result = await client.callTool({
       name: 'search_ads',
-      arguments: { domain: 'sk', query: 'test', limit: 5, format: 'markdown' },
+      arguments: { domain: 'sk', query: 'test', limit: 5 },
     });
     expect(result.isError).toBeFalsy();
     const text = ((result.content as CallToolResult['content'])[0] as TextContent).text;
-    expect(text).toContain('| id | title | price_formatted | locality | from | views | url |');
-    expect(text).toContain('|---|---|---|---|---|---|---|');
+    expect(text.split('\n')[0]).toBe('id\ttitle\tprice_formatted\tlocality\tfrom\tviews\turl');
   });
 
   it('get_ad_detail returns full details', async () => {
@@ -70,22 +71,21 @@ describe('MCP Server Tools', () => {
       arguments: { domain: 'sk', query: 'test', limit: 1 },
     });
     expect(search.isError).toBeFalsy();
-    const ads = JSON.parse(((search.content as CallToolResult['content'])[0] as TextContent).text);
-    if (ads.length === 0) {
+    const adId = firstId(((search.content as CallToolResult['content'])[0] as TextContent).text);
+    if (!adId) {
       expect(true).toBe(true); // skip if no results
       return;
     }
-    const adId = ads[0].id;
 
     const result = await client.callTool({
       name: 'get_ad_detail',
       arguments: { domain: 'sk', ad_id: adId },
     });
     expect(result.isError).toBeFalsy();
-    const detail = JSON.parse(((result.content as CallToolResult['content'])[0] as TextContent).text);
-    expect(detail.id).toBe(adId);
-    expect(detail.title).toBeDefined();
-    expect(detail.description).toBeDefined();
+    const detail = ((result.content as CallToolResult['content'])[0] as TextContent).text;
+    expect(detail.startsWith(`id: ${adId}\n`)).toBe(true);
+    expect(/^title: /m.test(detail)).toBe(true);
+    expect(/^description:$/m.test(detail)).toBe(true);
   });
 
   describe('search_ads with a location', () => {
@@ -125,21 +125,21 @@ describe('MCP Server Tools', () => {
       expect(requestedParams.get('distance')).toBe('0');
     });
 
-    it.each(['json', 'markdown'])('adds no notice to a %s search without a location', async (format) => {
-      expect(await search({ format })).toHaveLength(1);
+    it('adds no notice to a search without a location', async () => {
+      expect(await search({})).toHaveLength(1);
     });
 
     it('says that radius_km was ignored without a location', async () => {
       const [notice, ads] = await search({ radius_km: 10 });
       expect(notice).toContain('radius_km was ignored');
-      expect(JSON.parse(ads)[0].id).toBe('1');
+      expect(firstId(ads)).toBe('1');
       expect(requestedParams.has('distance')).toBe(false);
     });
 
     it('says that the location was not the center for the distance sort', async () => {
       const [notice, ads] = await search({ location: 'Praha', sort: 'distance', ...coordinates });
       expect(notice).toContain('location was not used as the center');
-      expect(JSON.parse(ads)[0].id).toBe('1');
+      expect(firstId(ads)).toBe('1');
       expect(requestedParams.get('zip_code')).toBe('Praha');
       expect(requestedParams.get('latitude')).toBe('49.1951');
     });
@@ -147,14 +147,14 @@ describe('MCP Server Tools', () => {
     it.each([undefined, 'date'])('says that the coordinates were ignored for sort %s', async (sort) => {
       const [notice, ads] = await search({ location: 'Praha', sort, ...coordinates });
       expect(notice).toContain('latitude and longitude were ignored');
-      expect(JSON.parse(ads)[0].id).toBe('1');
+      expect(firstId(ads)).toBe('1');
       expect(requestedParams.has('latitude')).toBe(false);
     });
 
-    it('puts the notice before the markdown table', async () => {
-      const [notice, table] = await search({ radius_km: 10, format: 'markdown' });
+    it('puts the notice before the header row', async () => {
+      const [notice, table] = await search({ radius_km: 10 });
       expect(notice).toContain('radius_km was ignored');
-      expect(table.startsWith('| id |')).toBe(true);
+      expect(table.startsWith('id\t')).toBe(true);
     });
 
     it.each([
@@ -164,14 +164,14 @@ describe('MCP Server Tools', () => {
     ])('says that the distance sort was not applied with %s', async (_, given) => {
       const [notice, ads] = await search({ sort: 'distance', ...given });
       expect(notice).toContain('sort distance was not applied');
-      expect(JSON.parse(ads)[0].id).toBe('1');
+      expect(firstId(ads)).toBe('1');
     });
 
     it('does not say that the location was ignored for a distance sort without coordinates', async () => {
       const [notice, ads, ...rest] = await search({ location: 'Praha', sort: 'distance' });
       expect(notice).toContain('sort distance was not applied');
       expect(notice).not.toContain('location');
-      expect(JSON.parse(ads)[0].id).toBe('1');
+      expect(firstId(ads)).toBe('1');
       expect(rest).toHaveLength(0);
       expect(requestedParams.get('zip_code')).toBe('Praha');
     });
@@ -180,7 +180,7 @@ describe('MCP Server Tools', () => {
       const [radiusNotice, sortNotice, ads] = await search({ sort: 'distance', radius_km: 10 });
       expect(radiusNotice).toContain('radius_km was ignored');
       expect(sortNotice).toContain('sort distance was not applied');
-      expect(JSON.parse(ads)[0].id).toBe('1');
+      expect(firstId(ads)).toBe('1');
     });
 
     it('adds no notice to a distance sort with both coordinates and no location', async () => {
@@ -210,7 +210,7 @@ describe('MCP Server Tools', () => {
       });
       expect(result.isError).toBeFalsy();
       const text = ((result.content as CallToolResult['content'])[0] as TextContent).text;
-      expect(JSON.parse(text)).toEqual([{ postcode: '60200', label: 'Brno - Brno' }]);
+      expect(text).toBe('postcode\tlabel\n60200\tBrno - Brno');
     });
 
     it('returns an error for an answer in an unknown format', async () => {
