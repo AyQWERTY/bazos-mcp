@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2024 Andrij David <andrijdavid@gmail.com>
 
-import { DEFAULTS, LIMITS, type SectionCode, type SortType } from './config.js';
+import { DEFAULTS, DOMAINS, LIMITS, type Domain, type SectionCode, type SortType } from './config.js';
 import type { LocationSuggestion, SearchParams } from './types.js';
 
 export function buildSearchUrl(
@@ -106,4 +106,9 @@ export function isValidSection(section: string): section is SectionCode {
 export function isValidSort(sort: string): sort is SortType {
   const validSorts: readonly string[] = ['date', 'price_asc', 'price_desc', 'distance'];
   return validSorts.includes(sort);
+}
+
+export function isValidDomain(domain: string): domain is Domain {
+  const validDomains: readonly string[] = Object.keys(DOMAINS);
+  return validDomains.includes(domain);
 }

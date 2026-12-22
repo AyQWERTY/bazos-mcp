@@ -18,6 +18,7 @@ export {
   validateRadius,
   isValidSection,
   isValidSort,
+  isValidDomain,
 } from './utils.js';
 
 import { realpathSync } from 'node:fs';

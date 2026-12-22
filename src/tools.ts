@@ -8,10 +8,9 @@ import {
   ListToolsRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 import { BazosClient } from './bazos-client.js';
-import { SECTIONS, SORT_TYPES, DEFAULTS, LIMITS } from './config.js';
-import type { Domain } from './config.js';
+import { DOMAINS, SECTIONS, SORT_TYPES, DEFAULTS, LIMITS } from './config.js';
 import type { Ad } from './types.js';
-import { validateOffset, validateLimit, isValidSection, isValidSort } from './utils.js';
+import { validateOffset, validateLimit, isValidSection, isValidSort, isValidDomain } from './utils.js';
 
 const client = new BazosClient();
 
@@ -20,6 +19,13 @@ const SECTION_DESCRIPTION = Object.entries(SECTIONS)
   .join('\n');
 
 const SORT_DESCRIPTION = SORT_TYPES.join(', ');
+
+const DOMAIN_CODES = Object.keys(DOMAINS);
+
+const INVALID_DOMAIN_RESULT = {
+  content: [{ type: 'text' as const, text: 'Invalid domain. Use "cz", "sk", "at", or "pl".' }],
+  isError: true,
+};
 
 export function createServer(): Server {
   const server = new Server(
@@ -47,7 +53,7 @@ export function createServer(): Server {
             properties: {
               domain: {
                 type: 'string',
-                enum: ['cz', 'sk', 'at', 'pl'],
+                enum: DOMAIN_CODES,
                 description: 'Domain to search: cz, sk, at, or pl',
               },
               section: {
@@ -122,7 +128,7 @@ export function createServer(): Server {
             properties: {
               domain: {
                 type: 'string',
-                enum: ['cz', 'sk', 'at', 'pl'],
+                enum: DOMAIN_CODES,
                 description: 'Domain: cz, sk, at, or pl',
               },
               query: {
@@ -141,7 +147,7 @@ export function createServer(): Server {
             properties: {
               domain: {
                 type: 'string',
-                enum: ['cz', 'sk', 'at', 'pl'],
+                enum: DOMAIN_CODES,
                 description: 'Domain: cz, sk, at, or pl',
               },
               ad_id: {
@@ -164,7 +170,7 @@ export function createServer(): Server {
             properties: {
               domain: {
                 type: 'string',
-                enum: ['cz', 'sk', 'at', 'pl'],
+                enum: DOMAIN_CODES,
                 description: 'Domain: cz, sk, at, or pl',
               },
               phone: {
@@ -196,7 +202,7 @@ export function createServer(): Server {
 
     try {
       if (name === 'search_ads') {
-        const domain = (args?.domain as string) as Domain;
+        const domain = args?.domain as string;
         const section = args?.section as string | undefined;
         const query = args?.query as string | undefined;
         const priceFrom = args?.price_from as number | undefined;
@@ -209,16 +215,8 @@ export function createServer(): Server {
         const offset = args?.offset as number | undefined;
         const limit = args?.limit as number | undefined;
 
-        if (!domain || !['cz', 'sk', 'at', 'pl'].includes(domain)) {
-          return {
-            content: [
-              {
-                type: 'text',
-                text: 'Invalid domain. Use "cz", "sk", "at", or "pl".',
-              },
-            ],
-            isError: true,
-          };
+        if (!isValidDomain(domain)) {
+          return INVALID_DOMAIN_RESULT;
         }
 
         const searchParams = {
@@ -298,19 +296,11 @@ export function createServer(): Server {
       }
 
       if (name === 'suggest_locations') {
-        const domain = (args?.domain as string) as Domain;
+        const domain = args?.domain as string;
         const query = String(args?.query ?? '').trim();
 
-        if (!domain || !['cz', 'sk', 'at', 'pl'].includes(domain)) {
-          return {
-            content: [
-              {
-                type: 'text',
-                text: 'Invalid domain. Use "cz", "sk", "at", or "pl".',
-              },
-            ],
-            isError: true,
-          };
+        if (!isValidDomain(domain)) {
+          return INVALID_DOMAIN_RESULT;
         }
 
         if (!query) {
@@ -337,19 +327,11 @@ export function createServer(): Server {
       }
 
       if (name === 'get_ad_detail') {
-        const domain = (args?.domain as string) as Domain;
+        const domain = args?.domain as string;
         const adId = args?.ad_id as string;
 
-        if (!domain || !['cz', 'sk', 'at', 'pl'].includes(domain)) {
-          return {
-            content: [
-              {
-                type: 'text',
-                text: 'Invalid domain. Use "cz", "sk", "at", or "pl".',
-              },
-            ],
-            isError: true,
-          };
+        if (!isValidDomain(domain)) {
+          return INVALID_DOMAIN_RESULT;
         }
 
         if (!adId) {
@@ -402,22 +384,14 @@ export function createServer(): Server {
       }
 
       if (name === 'get_user_ratings') {
-        const domain = (args?.domain as string) as Domain;
+        const domain = args?.domain as string;
         const phone = args?.phone as string | undefined;
         const email = args?.email as string | undefined;
         const offset = args?.offset as number | undefined;
         const limit = args?.limit as number | undefined;
 
-        if (!domain || !['cz', 'sk', 'at', 'pl'].includes(domain)) {
-          return {
-            content: [
-              {
-                type: 'text',
-                text: 'Invalid domain. Use "cz", "sk", "at", or "pl".',
-              },
-            ],
-            isError: true,
-          };
+        if (!isValidDomain(domain)) {
+          return INVALID_DOMAIN_RESULT;
         }
 
         const ratings = await client.getUserRatings(domain, {

@@ -8,6 +8,7 @@ import {
   parseLocationSuggestions,
   isValidSection,
   isValidSort,
+  isValidDomain,
 } from '../src/utils.js';
 
 describe('buildSearchUrl', () => {
@@ -185,5 +186,24 @@ describe('isValidSort', () => {
   it('returns false for invalid sorts', () => {
     expect(isValidSort('name')).toBe(false);
     expect(isValidSort('')).toBe(false);
+  });
+});
+
+describe('isValidDomain', () => {
+  it('returns true for valid domains', () => {
+    expect(isValidDomain('cz')).toBe(true);
+    expect(isValidDomain('sk')).toBe(true);
+    expect(isValidDomain('at')).toBe(true);
+    expect(isValidDomain('pl')).toBe(true);
+  });
+
+  it('returns false for invalid domains', () => {
+    expect(isValidDomain('de')).toBe(false);
+    expect(isValidDomain('')).toBe(false);
+  });
+
+  it('returns false for inherited object keys', () => {
+    expect(isValidDomain('toString')).toBe(false);
+    expect(isValidDomain('__proto__')).toBe(false);
   });
 });
