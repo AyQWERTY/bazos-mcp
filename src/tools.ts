@@ -239,18 +239,22 @@ export function createServer(): Server {
           Object.assign(searchParams, { sort });
         }
 
-        let notice: string | undefined;
+        const notices: string[] = [];
         if (!location) {
           if (radiusKm !== undefined) {
-            notice = 'radius_km was ignored because no location was given.';
+            notices.push('radius_km was ignored because no location was given.');
           }
         } else if (latitude !== undefined && longitude !== undefined) {
-          notice =
+          notices.push(
             sort === 'distance'
               ? 'location was not used as the center. With sort distance, Bazos measures the radius from latitude and longitude, or applies no radius if it does not know the location.'
-              : 'latitude and longitude were ignored because sort is not distance. The radius is measured from location, if Bazos knows it.';
+              : 'latitude and longitude were ignored because sort is not distance. The radius is measured from location, if Bazos knows it.'
+          );
         }
-        const noticeBlocks = notice ? [{ type: 'text' as const, text: notice }] : [];
+        if (sort === 'distance' && (latitude === undefined || longitude === undefined)) {
+          notices.push('sort distance was not applied because it needs both latitude and longitude. The ads come in the order of sort date.');
+        }
+        const noticeBlocks = notices.map((text) => ({ type: 'text' as const, text }));
 
         const ads = await client.searchAds(domain, searchParams);
         const format = (args?.format as string | undefined) ?? 'json';

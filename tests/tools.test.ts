@@ -194,6 +194,36 @@ describe('MCP Server Tools', () => {
       expect(notice).toContain('radius_km was ignored');
       expect(table.startsWith('| id |')).toBe(true);
     });
+
+    it.each([
+      ['neither coordinate', {}],
+      ['only latitude', { latitude: coordinates.latitude }],
+      ['only longitude', { longitude: coordinates.longitude }],
+    ])('says that the distance sort was not applied with %s', async (_, given) => {
+      const [notice, ads] = await search({ sort: 'distance', ...given });
+      expect(notice).toContain('sort distance was not applied');
+      expect(JSON.parse(ads)[0].id).toBe('1');
+    });
+
+    it('does not say that the location was ignored for a distance sort without coordinates', async () => {
+      const [notice, ads, ...rest] = await search({ location: 'Praha', sort: 'distance' });
+      expect(notice).toContain('sort distance was not applied');
+      expect(notice).not.toContain('location');
+      expect(JSON.parse(ads)[0].id).toBe('1');
+      expect(rest).toHaveLength(0);
+      expect(requestedParams.get('zip_code')).toBe('Praha');
+    });
+
+    it('shows both notices before the ads', async () => {
+      const [radiusNotice, sortNotice, ads] = await search({ sort: 'distance', radius_km: 10 });
+      expect(radiusNotice).toContain('radius_km was ignored');
+      expect(sortNotice).toContain('sort distance was not applied');
+      expect(JSON.parse(ads)[0].id).toBe('1');
+    });
+
+    it('adds no notice to a distance sort with both coordinates and no location', async () => {
+      expect(await search({ sort: 'distance', ...coordinates })).toHaveLength(1);
+    });
   });
 
   describe('suggest_locations', () => {
