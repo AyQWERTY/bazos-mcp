@@ -1,5 +1,6 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createServer } from '../src/tools.js';
+import { RateLimiter } from '../src/rate-limiter.js';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { CallToolResult, TextContent } from '@modelcontextprotocol/sdk/types.js';
@@ -122,5 +123,75 @@ describe('MCP Server Tools', () => {
     expect(detail.title).toBeDefined();
     expect(detail.images).toBeUndefined();
     expect(detail.category).toBeUndefined();
+  });
+
+  describe('search_ads with a location', () => {
+    const coordinates = { latitude: 49.1951, longitude: 16.6068 };
+    let requestedParams: URLSearchParams;
+
+    beforeEach(() => {
+      vi.spyOn(RateLimiter.prototype, 'throttle').mockResolvedValue();
+      vi.spyOn(global, 'fetch').mockImplementation((input) => {
+        requestedParams = new URL(String(input)).searchParams;
+        return Promise.resolve(new Response(JSON.stringify([{ id: '1' }]), { status: 200 }));
+      });
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    async function search(args: Record<string, unknown>): Promise<string[]> {
+      const result = await client.callTool({
+        name: 'search_ads',
+        arguments: { domain: 'cz', ...args },
+      });
+      expect(result.isError).toBeFalsy();
+      return (result.content as TextContent[]).map((block) => block.text);
+    }
+
+    it('sends the location with the default radius and adds no notice', async () => {
+      const blocks = await search({ location: '110 00' });
+      expect(requestedParams.get('zip_code')).toBe('110 00');
+      expect(requestedParams.get('distance')).toBe('25');
+      expect(blocks).toHaveLength(1);
+    });
+
+    it('sends radius_km as distance', async () => {
+      await search({ location: 'Praha', radius_km: 0 });
+      expect(requestedParams.get('distance')).toBe('0');
+    });
+
+    it.each(['json', 'markdown'])('adds no notice to a %s search without a location', async (format) => {
+      expect(await search({ format })).toHaveLength(1);
+    });
+
+    it('says that radius_km was ignored without a location', async () => {
+      const [notice, ads] = await search({ radius_km: 10 });
+      expect(notice).toContain('radius_km was ignored');
+      expect(JSON.parse(ads)[0].id).toBe('1');
+      expect(requestedParams.has('distance')).toBe(false);
+    });
+
+    it('says that the location was not the center for the distance sort', async () => {
+      const [notice, ads] = await search({ location: 'Praha', sort: 'distance', ...coordinates });
+      expect(notice).toContain('location was not used as the center');
+      expect(JSON.parse(ads)[0].id).toBe('1');
+      expect(requestedParams.get('zip_code')).toBe('Praha');
+      expect(requestedParams.get('latitude')).toBe('49.1951');
+    });
+
+    it.each([undefined, 'date'])('says that the coordinates were ignored for sort %s', async (sort) => {
+      const [notice, ads] = await search({ location: 'Praha', sort, ...coordinates });
+      expect(notice).toContain('latitude and longitude were ignored');
+      expect(JSON.parse(ads)[0].id).toBe('1');
+      expect(requestedParams.has('latitude')).toBe(false);
+    });
+
+    it('puts the notice before the markdown table', async () => {
+      const [notice, table] = await search({ radius_km: 10, format: 'markdown' });
+      expect(notice).toContain('radius_km was ignored');
+      expect(table.startsWith('| id |')).toBe(true);
+    });
   });
 });

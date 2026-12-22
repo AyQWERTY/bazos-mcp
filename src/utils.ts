@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2024 Andrij David <andrijdavid@gmail.com>
 
-import { LIMITS, type SectionCode, type SortType } from './config.js';
+import { DEFAULTS, LIMITS, type SectionCode, type SortType } from './config.js';
 import type { SearchParams } from './types.js';
 
 export function buildSearchUrl(
@@ -42,6 +42,12 @@ export function buildSearchUrl(
     url.searchParams.set('longitude', String(params.longitude));
   }
 
+  if (params.zip_code) {
+    url.searchParams.set('zip_code', params.zip_code);
+    // Without distance, the API matches only the exact postcode, so always send it.
+    url.searchParams.set('distance', String(validateRadius(params.distance ?? DEFAULTS.radiusKm)));
+  }
+
   if (params.phone) {
     url.searchParams.set('phone', params.phone);
   }
@@ -68,6 +74,12 @@ export function validateLimit(value: number): number {
   const v = Math.max(LIMITS.limitIncrement, Math.floor(value));
   const clamped = Math.min(v, LIMITS.maxLimit);
   return Math.floor(clamped / LIMITS.limitIncrement) * LIMITS.limitIncrement;
+}
+
+export function validateRadius(value: number): number {
+  // The API returns wrong results for a fractional distance.
+  const radius = Math.floor(value);
+  return Number.isFinite(radius) ? Math.max(0, radius) : DEFAULTS.radiusKm;
 }
 
 export function isValidSection(section: string): section is SectionCode {

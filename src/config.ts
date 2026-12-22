@@ -48,6 +48,7 @@ export const DEFAULTS = {
   offset: 0,
   limit: 20,
   sort: 'date' as SortType,
+  radiusKm: 25,
   minDelayMs: 900,
   maxJitterMs: 400,
 } as const;

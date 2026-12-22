@@ -14,6 +14,7 @@ export {
   buildAdDetailUrl,
   validateOffset,
   validateLimit,
+  validateRadius,
   isValidSection,
   isValidSort,
 } from './utils.js';

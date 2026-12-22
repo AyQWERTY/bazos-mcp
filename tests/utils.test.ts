@@ -4,6 +4,7 @@ import {
   buildAdDetailUrl,
   validateOffset,
   validateLimit,
+  validateRadius,
   isValidSection,
   isValidSort,
 } from '../src/utils.js';
@@ -52,6 +53,30 @@ describe('buildSearchUrl', () => {
     expect(url).not.toContain('latitude');
     expect(url).not.toContain('longitude');
   });
+
+  const locationParams = (params: Parameters<typeof buildSearchUrl>[2]) =>
+    new URL(buildSearchUrl('https://www.bazos.cz', '/api/v1/ads.php', params)).searchParams;
+
+  it('sends zip_code with the default distance', () => {
+    const params = locationParams({ zip_code: '11000' });
+    expect(params.get('zip_code')).toBe('11000');
+    expect(params.get('distance')).toBe('25');
+  });
+
+  it.each([
+    [10, '10'],
+    [0, '0'],
+    [2.5, '2'],
+    [-5, '0'],
+  ])('sends distance %s as %s', (distance, expected) => {
+    expect(locationParams({ zip_code: 'Praha', distance }).get('distance')).toBe(expected);
+  });
+
+  it('does not send distance without zip_code', () => {
+    const params = locationParams({ distance: 10 });
+    expect(params.has('zip_code')).toBe(false);
+    expect(params.has('distance')).toBe(false);
+  });
 });
 
 describe('buildAdDetailUrl', () => {
@@ -91,6 +116,13 @@ describe('validateLimit', () => {
   it('rounds to nearest increment', () => {
     expect(validateLimit(35)).toBe(20);
     expect(validateLimit(45)).toBe(40);
+  });
+});
+
+describe('validateRadius', () => {
+  it('returns the default for values that are not finite numbers', () => {
+    expect(validateRadius(NaN)).toBe(25);
+    expect(validateRadius(Infinity)).toBe(25);
   });
 });
 

@@ -13,6 +13,7 @@ MCP server for interacting with [Bazos.cz](https://www.bazos.cz), [Bazos.sk](htt
 ## Features
 
 - Search ads across all sections on Czech, Slovak, Austrian, and Polish Bazos.
+- Search within a radius of a postcode or a city.
 - Retrieve detailed ad information.
 - Fetch user ratings by phone/email ID.
 
@@ -50,7 +51,9 @@ Arguments:
 - `price_from`: Minimum price
 - `price_to`: Maximum price
 - `sort`: `date`, `price_asc`, `price_desc`, `distance`
-- `latitude` / `longitude`: Required when sort is `distance`
+- `latitude` / `longitude`: Required when sort is `distance`, even if `location` is set. Ignored for any other sort.
+- `location`: A postcode or a city name to search around. Bazos ignores an unknown place, and the result then covers the whole country. With sort `distance` and coordinates, the radius starts at the coordinates.
+- `radius_km`: Radius around `location` in whole km (default 25). `0` means the exact postcode only.
 - `offset`: Pagination offset (multiples of 20)
 - `limit`: Page size (multiples of 20, max 180)
 - `format`: Output format — `json` (default) or `markdown` (table)

@@ -68,15 +68,26 @@ export function createServer(): Server {
               },
               sort: {
                 type: 'string',
-                description: `Sort type. Available: ${SORT_DESCRIPTION}. For distance, provide latitude and longitude.`,
+                description: `Sort type. Available: ${SORT_DESCRIPTION}. For distance, provide latitude and longitude. A location does not replace them.`,
               },
               latitude: {
                 type: 'number',
-                description: 'Latitude (required when sort is distance)',
+                description: 'Latitude. Required when sort is distance, even if location is set. Ignored for any other sort.',
               },
               longitude: {
                 type: 'number',
-                description: 'Longitude (required when sort is distance)',
+                description: 'Longitude. Required when sort is distance, even if location is set. Ignored for any other sort.',
+              },
+              location: {
+                type: 'string',
+                description:
+                  'Search within a radius of this place: a postcode or a city name. ' +
+                  'An unknown place is ignored, and the result then covers the whole country. ' +
+                  'With sort distance and coordinates, the radius is measured from latitude and longitude instead.',
+              },
+              radius_km: {
+                type: 'number',
+                description: `Radius around location in whole km. Default: ${DEFAULTS.radiusKm}. 0 means the exact postcode only.`,
               },
               offset: {
                 type: 'number',
@@ -170,6 +181,8 @@ export function createServer(): Server {
         const sort = args?.sort as string | undefined;
         const latitude = args?.latitude as number | undefined;
         const longitude = args?.longitude as number | undefined;
+        const location = args?.location as string | undefined;
+        const radiusKm = args?.radius_km as number | undefined;
         const offset = args?.offset as number | undefined;
         const limit = args?.limit as number | undefined;
 
@@ -193,6 +206,8 @@ export function createServer(): Server {
           price_to: priceTo,
           latitude,
           longitude,
+          zip_code: location,
+          distance: radiusKm,
         };
 
         if (section && isValidSection(section)) {
@@ -202,6 +217,19 @@ export function createServer(): Server {
         if (sort && isValidSort(sort)) {
           Object.assign(searchParams, { sort });
         }
+
+        let notice: string | undefined;
+        if (!location) {
+          if (radiusKm !== undefined) {
+            notice = 'radius_km was ignored because no location was given.';
+          }
+        } else if (latitude !== undefined && longitude !== undefined) {
+          notice =
+            sort === 'distance'
+              ? 'location was not used as the center. With sort distance, Bazos measures the radius from latitude and longitude, or applies no radius if it does not know the location.'
+              : 'latitude and longitude were ignored because sort is not distance. The radius is measured from location, if Bazos knows it.';
+        }
+        const noticeBlocks = notice ? [{ type: 'text' as const, text: notice }] : [];
 
         const ads = await client.searchAds(domain, searchParams);
         const format = (args?.format as string | undefined) ?? 'json';
@@ -226,6 +254,7 @@ export function createServer(): Server {
           );
           return {
             content: [
+              ...noticeBlocks,
               {
                 type: 'text',
                 text: [header, sep, ...rows].join('\n'),
@@ -236,6 +265,7 @@ export function createServer(): Server {
 
         return {
           content: [
+            ...noticeBlocks,
             {
               type: 'text',
               text: JSON.stringify(filteredAds, null, 2),

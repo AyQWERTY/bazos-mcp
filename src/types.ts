@@ -85,6 +85,8 @@ export interface SearchParams {
   sort?: SortType;
   latitude?: number;
   longitude?: number;
+  zip_code?: string;
+  distance?: number;
   phone?: string;
   email?: string;
 }
