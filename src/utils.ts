@@ -48,12 +48,12 @@ export function buildSearchUrl(
     url.searchParams.set('distance', String(validateRadius(params.distance ?? DEFAULTS.radiusKm)));
   }
 
-  if (params.phone) {
-    url.searchParams.set('phone', params.phone);
+  if (params.phone_id) {
+    url.searchParams.set('phone_id', params.phone_id);
   }
 
-  if (params.email) {
-    url.searchParams.set('email', params.email);
+  if (params.email_id) {
+    url.searchParams.set('email_id', params.email_id);
   }
 
   return url.toString();

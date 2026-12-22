@@ -401,8 +401,8 @@ export function createServer(): Server {
         const ratings = await client.getUserRatings(domain, {
           offset: offset !== undefined ? validateOffset(offset) : DEFAULTS.offset,
           limit: limit !== undefined ? validateLimit(limit) : DEFAULTS.limit,
-          phone,
-          email,
+          phone_id: phone,
+          email_id: email,
         });
         return {
           content: [

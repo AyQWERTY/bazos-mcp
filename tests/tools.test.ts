@@ -271,6 +271,32 @@ describe('MCP Server Tools', () => {
       expect(fetch).not.toHaveBeenCalled();
     });
   });
+
+  describe('get_user_ratings', () => {
+    beforeEach(() => {
+      vi.spyOn(RateLimiter.prototype, 'throttle').mockResolvedValue();
+      vi.spyOn(global, 'fetch').mockImplementation(() => Promise.resolve(new Response('[]')));
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it.each([
+      ['both IDs', { phone: 'phone-1', email: 'email-1' }, { phone_id: 'phone-1', email_id: 'email-1' }],
+      ['only the phone ID', { phone: 'phone-1' }, { phone_id: 'phone-1' }],
+      ['only the email ID', { email: 'email-1' }, { email_id: 'email-1' }],
+    ])('asks for the ratings with %s', async (_, given, sent) => {
+      const result = await client.callTool({
+        name: 'get_user_ratings',
+        arguments: { domain: 'cz', ...given },
+      });
+      expect(result.isError).toBeFalsy();
+      const url = new URL(String(vi.mocked(fetch).mock.lastCall![0]));
+      expect(url.pathname).toBe('/api/v1/ratings.php');
+      expect(Object.fromEntries(url.searchParams)).toEqual({ offset: '0', limit: '20', ...sent });
+    });
+  });
 });
 
 describe('MCP Server Tools with a request timeout', () => {

@@ -90,8 +90,8 @@ export class BazosClient {
     const url = buildSearchUrl(baseUrl, API_PATHS.ratings, {
       offset: params.offset,
       limit: params.limit,
-      phone: params.phone,
-      email: params.email,
+      phone_id: params.phone_id,
+      email_id: params.email_id,
     });
     return this.fetchJson<UserRating[]>(url);
   }

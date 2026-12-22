@@ -92,8 +92,8 @@ export interface SearchParams {
   longitude?: number;
   zip_code?: string;
   distance?: number;
-  phone?: string;
-  email?: string;
+  phone_id?: string;
+  email_id?: string;
 }
 
 export interface BazosResponse<T> {
