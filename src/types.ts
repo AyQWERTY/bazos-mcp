@@ -89,6 +89,7 @@ export interface SearchParams {
   offset?: number;
   limit?: number;
   section?: SectionCode;
+  category?: string;
   query?: string;
   price_from?: number;
   price_to?: number;

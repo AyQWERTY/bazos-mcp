@@ -8,7 +8,7 @@ export { generateUserAgent } from './user-agent.js';
 export { RateLimiter } from './rate-limiter.js';
 export { DOMAINS, SECTIONS, SORT_TYPES, DEFAULTS, LIMITS } from './config.js';
 export type { Domain, SectionCode, SortType } from './config.js';
-export type { Ad, AdDetail, UserRating, SearchParams, LocationSuggestion } from './types.js';
+export type { Ad, AdDetail, Category, UserRating, SearchParams, LocationSuggestion } from './types.js';
 export {
   buildSearchUrl,
   buildAdDetailUrl,
@@ -17,6 +17,7 @@ export {
   validateLimit,
   validateRadius,
   isValidSection,
+  isValidCategory,
   isValidSort,
   isValidDomain,
 } from './utils.js';

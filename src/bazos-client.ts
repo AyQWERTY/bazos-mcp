@@ -2,11 +2,11 @@
 // Copyright (C) 2024 Andrij David <andrijdavid@gmail.com>
 
 import { DOMAINS, API_PATHS, DEFAULTS } from './config.js';
-import type { Domain } from './config.js';
+import type { Domain, SectionCode } from './config.js';
 import { RateLimiter } from './rate-limiter.js';
 import { generateUserAgent } from './user-agent.js';
 import { buildSearchUrl, buildAdDetailUrl, parseLocationSuggestions } from './utils.js';
-import type { Ad, AdDetail, LocationSuggestion, SearchParams, UserRating } from './types.js';
+import type { Ad, AdDetail, Category, LocationSuggestion, SearchParams, UserRating } from './types.js';
 
 export class BazosClient {
   private readonly rateLimiter: RateLimiter;
@@ -66,6 +66,12 @@ export class BazosClient {
     const baseUrl = this.getBaseUrl(domain);
     const url = buildSearchUrl(baseUrl, API_PATHS.ads, params);
     return this.fetchJson<Ad[]>(url);
+  }
+
+  async getCategories(domain: Domain, section: SectionCode): Promise<Category[]> {
+    const url = new URL(API_PATHS.categories, this.getBaseUrl(domain));
+    url.searchParams.set('section', section);
+    return this.fetchJson<Category[]>(url.toString());
   }
 
   async getAdDetail(domain: Domain, adId: string): Promise<AdDetail> {

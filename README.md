@@ -13,6 +13,7 @@ MCP server for interacting with [Bazos.cz](https://www.bazos.cz), [Bazos.sk](htt
 ## Features
 
 - Search ads across all sections on Czech, Slovak, Austrian, and Polish Bazos.
+- Search within a subcategory, such as a car make, flats, or mountain bikes.
 - Search within a radius of a postcode or a city.
 - Find postcodes by place name.
 - Retrieve detailed ad information.
@@ -41,7 +42,7 @@ Add to your MCP client configuration (e.g. Claude Desktop):
 
 ## Tools
 
-`search_ads`, `suggest_locations`, and `get_user_ratings` return lists as TSV. The first row has the field names, and each other row is one item. Only a header row means no results. `get_ad_detail` returns a list of `field: value` lines, with the description last.
+`search_ads`, `list_categories`, `suggest_locations`, and `get_user_ratings` return lists as TSV. The first row has the field names, and each other row is one item. Only a header row means no results. `get_ad_detail` returns a list of `field: value` lines, with the description last.
 
 ### search_ads
 
@@ -50,6 +51,7 @@ Search ads with filters.
 Arguments:
 - `domain`: `"cz"`, `"sk"`, `"at"`, or `"pl"`
 - `section`: Section code (e.g. `AU` for Auto)
+- `category`: Subcategory id from `list_categories` for the same `domain`, digits only. With `section`, a category of another section gives no ads.
 - `query`: Search query string
 - `price_from`: Minimum price
 - `price_to`: Maximum price
@@ -60,9 +62,17 @@ Arguments:
 - `offset`: Pagination offset (multiples of 20)
 - `limit`: Page size (multiples of 20, max 180)
 
-An unknown `section` or `sort` returns an error that lists the valid values.
+An unknown `section` or `sort` returns an error that lists the valid values. A `category` that is not a number also returns an error.
 
 Each ad has `id`, `title`, `price_formatted`, `locality`, `from`, `views`, and `url`. `from` is the publication date. For a topped ad, `from` is `TOP` because Bazos gives no publication date.
+
+### list_categories
+
+List the subcategories of a section, for example the car makes in `AU`. Each result has an `id` and a `title`. The ids differ between domains.
+
+Arguments:
+- `domain`: `"cz"`, `"sk"`, `"at"`, or `"pl"`
+- `section`: Section code
 
 ### suggest_locations
 

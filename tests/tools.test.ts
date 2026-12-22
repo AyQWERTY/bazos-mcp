@@ -26,6 +26,7 @@ describe('MCP Server Tools', () => {
     expect(names).toContain('get_ad_detail');
     expect(names).toContain('get_user_ratings');
     expect(names).toContain('suggest_locations');
+    expect(names).toContain('list_categories');
   });
 
   it('search_ads returns error for invalid domain', async () => {
@@ -188,7 +189,7 @@ describe('MCP Server Tools', () => {
     });
   });
 
-  describe('search_ads with a section or a sort', () => {
+  describe('search_ads with a section, a sort or a category', () => {
     const invalidSection =
       'Invalid section. Use "AU", "DE", "DU", "EL", "FO", "HU", "KN", "MO", "MT", "NA", "OB", "PC", "PR", "RE", "SL", "SP", "ST", "VS", "ZV", or "OS".';
     const invalidSort = 'Invalid sort. Use "date", "price_asc", "price_desc", or "distance".';
@@ -231,6 +232,72 @@ describe('MCP Server Tools', () => {
       expect(result.isError).toBeFalsy();
       expect(requestedParams().has('section')).toBe(false);
       expect(requestedParams().has('sort')).toBe(false);
+    });
+
+    it.each(['80', 80, 0])('sends the category %j', async (category) => {
+      const result = await search({ category });
+      expect(result.isError).toBeFalsy();
+      expect(requestedParams().get('category')).toBe(String(category));
+    });
+
+    it.each(['audi', '80a', ' 80', '-1', 1.5, false])(
+      'returns an error for the category %j and sends no request',
+      async (category) => {
+        const result = await search({ category });
+        expect(result.isError).toBe(true);
+        expect(((result.content as CallToolResult['content'])[0] as TextContent).text).toBe(
+          'Invalid category. Use a numeric id from list_categories for the same domain.'
+        );
+        expect(fetch).not.toHaveBeenCalled();
+      }
+    );
+
+    it('searches with an empty category as if it was not given', async () => {
+      const result = await search({ category: '' });
+      expect(result.isError).toBeFalsy();
+      expect(requestedParams().has('category')).toBe(false);
+    });
+  });
+
+  describe('list_categories', () => {
+    const categories = [
+      { id: '1', title: 'Example make', url: 'example-make' },
+      { id: '2', title: 'Other make', url: 'other-make' },
+    ];
+
+    beforeEach(() => {
+      vi.spyOn(RateLimiter.prototype, 'throttle').mockResolvedValue();
+      vi.spyOn(global, 'fetch').mockImplementation(() => Promise.resolve(new Response(JSON.stringify(categories))));
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    async function list(args: Record<string, unknown>) {
+      const result = await client.callTool({ name: 'list_categories', arguments: args });
+      return { isError: result.isError, text: (result.content as TextContent[])[0].text };
+    }
+
+    it('returns the ids and titles of the section as TSV', async () => {
+      const { isError, text } = await list({ domain: 'sk', section: 'AU' });
+      expect(isError).toBeFalsy();
+      expect(text).toBe('id\ttitle\n1\tExample make\n2\tOther make');
+      expect(String(vi.mocked(fetch).mock.lastCall![0])).toBe('https://www.bazos.sk/api/v1/categories.php?section=AU');
+    });
+
+    it.each([undefined, '', 'XX', 'au'])('returns an error for the section %j and sends no request', async (section) => {
+      const { isError, text } = await list({ domain: 'cz', section });
+      expect(isError).toBe(true);
+      expect(text).toMatch(/^Invalid section\. Use "AU", .*, or "OS"\.$/);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it('returns an error for an invalid domain', async () => {
+      const { isError, text } = await list({ domain: 'de', section: 'AU' });
+      expect(isError).toBe(true);
+      expect(text).toContain('Invalid domain');
+      expect(fetch).not.toHaveBeenCalled();
     });
   });
 

@@ -9,9 +9,24 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { BazosClient } from './bazos-client.js';
 import { DOMAINS, SECTIONS, SORT_TYPES, DEFAULTS, LIMITS } from './config.js';
-import { LOCATION_FIELDS, RATING_FIELDS, SEARCH_FIELDS, selectAdDetail, selectRating, selectSearchAd } from './fields.js';
+import {
+  CATEGORY_FIELDS,
+  LOCATION_FIELDS,
+  RATING_FIELDS,
+  SEARCH_FIELDS,
+  selectAdDetail,
+  selectRating,
+  selectSearchAd,
+} from './fields.js';
 import { toFieldLines, toTsv } from './format.js';
-import { validateOffset, validateLimit, isValidSection, isValidSort, isValidDomain } from './utils.js';
+import {
+  validateOffset,
+  validateLimit,
+  isValidSection,
+  isValidCategory,
+  isValidSort,
+  isValidDomain,
+} from './utils.js';
 
 const client = new BazosClient();
 
@@ -24,6 +39,12 @@ const SORT_DESCRIPTION = SORT_TYPES.join(', ');
 const DOMAIN_CODES = Object.keys(DOMAINS);
 
 const SECTION_CODES = Object.keys(SECTIONS);
+
+const SECTION_SCHEMA = {
+  type: 'string',
+  enum: SECTION_CODES,
+  description: `Section code. Available:\n${SECTION_DESCRIPTION}`,
+};
 
 const OR_LIST = new Intl.ListFormat('en', { type: 'disjunction' });
 
@@ -78,10 +99,12 @@ export function createServer(): Server {
                 enum: DOMAIN_CODES,
                 description: 'Domain to search: cz, sk, at, or pl',
               },
-              section: {
+              section: SECTION_SCHEMA,
+              category: {
                 type: 'string',
-                enum: SECTION_CODES,
-                description: `Section code. Available:\n${SECTION_DESCRIPTION}`,
+                description:
+                  'Subcategory id, digits only. Get it from list_categories for the same domain, because the ids differ between domains. ' +
+                  'With the section argument, a category of another section gives no ads.',
               },
               query: {
                 type: 'string',
@@ -156,6 +179,25 @@ export function createServer(): Server {
           },
         },
         {
+          name: 'list_categories',
+          description:
+            'List the subcategories of a section, for example the car makes in AU, on Bazos.cz, Bazos.sk, Bazos.at, or Bazos.pl. ' +
+            'Use an id as category in search_ads on the same domain. ' +
+            TSV_DESCRIPTION,
+          inputSchema: {
+            type: 'object',
+            properties: {
+              domain: {
+                type: 'string',
+                enum: DOMAIN_CODES,
+                description: 'Domain: cz, sk, at, or pl',
+              },
+              section: SECTION_SCHEMA,
+            },
+            required: ['domain', 'section'],
+          },
+        },
+        {
           name: 'get_ad_detail',
           description:
             'Get detailed information about a specific ad by its ID. ' +
@@ -224,6 +266,9 @@ export function createServer(): Server {
       if (name === 'search_ads') {
         const domain = args?.domain as string;
         const section = (args?.section || undefined) as string | undefined;
+        // A caller can send the id as a number. A truthiness check would drop 0 and search the whole section.
+        const rawCategory = args?.category as string | number | undefined;
+        const category = rawCategory === '' ? undefined : rawCategory?.toString();
         const query = args?.query as string | undefined;
         const priceFrom = args?.price_from as number | undefined;
         const priceTo = args?.price_to as number | undefined;
@@ -243,6 +288,10 @@ export function createServer(): Server {
           return invalidValueResult('section', SECTION_CODES);
         }
 
+        if (category !== undefined && !isValidCategory(category)) {
+          return errorResult('Invalid category. Use a numeric id from list_categories for the same domain.');
+        }
+
         if (sort !== undefined && !isValidSort(sort)) {
           return invalidValueResult('sort', SORT_TYPES);
         }
@@ -251,6 +300,7 @@ export function createServer(): Server {
           offset: offset !== undefined ? validateOffset(offset) : DEFAULTS.offset,
           limit: limit !== undefined ? validateLimit(limit) : DEFAULTS.limit,
           section,
+          category,
           query,
           price_from: priceFrom,
           price_to: priceTo,
@@ -295,6 +345,22 @@ export function createServer(): Server {
 
         const locations = await client.suggestLocations(domain, query);
         return textResult(toTsv(LOCATION_FIELDS, locations));
+      }
+
+      if (name === 'list_categories') {
+        const domain = args?.domain as string;
+        const section = args?.section as string;
+
+        if (!isValidDomain(domain)) {
+          return INVALID_DOMAIN_RESULT;
+        }
+
+        if (!isValidSection(section)) {
+          return invalidValueResult('section', SECTION_CODES);
+        }
+
+        const categories = await client.getCategories(domain, section);
+        return textResult(toTsv(CATEGORY_FIELDS, categories));
       }
 
       if (name === 'get_ad_detail') {
