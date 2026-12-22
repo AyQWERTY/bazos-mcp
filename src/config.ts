@@ -56,8 +56,8 @@ export const DEFAULTS = {
 } as const;
 
 export const LIMITS = {
-  // With a limit of 200, the Bazos API sends a response that never ends,
-  // so the request hangs.
+  // At a limit of 200, the Bazos API repeats the same ads thousands of times,
+  // so the response becomes too large to use.
   maxLimit: 180,
   limitIncrement: 20,
   offsetIncrement: 20,
