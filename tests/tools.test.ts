@@ -189,10 +189,11 @@ describe('MCP Server Tools', () => {
     });
   });
 
-  describe('search_ads with a section, a sort or a category', () => {
+  describe('search_ads with a section, a sort, a category or a type', () => {
     const invalidSection =
       'Invalid section. Use "AU", "DE", "DU", "EL", "FO", "HU", "KN", "MO", "MT", "NA", "OB", "PC", "PR", "RE", "SL", "SP", "ST", "VS", "ZV", or "OS".';
     const invalidSort = 'Invalid sort. Use "date", "price_asc", "price_desc", or "distance".';
+    const invalidType = 'Invalid type. Use "sell" or "rent".';
 
     beforeEach(() => {
       vi.spyOn(RateLimiter.prototype, 'throttle').mockResolvedValue();
@@ -213,6 +214,8 @@ describe('MCP Server Tools', () => {
       ['an unknown section', { section: 'XX' }, invalidSection],
       ['a lowercase section code', { section: 'au' }, invalidSection],
       ['an unknown sort', { sort: 'price' }, invalidSort],
+      ['an unknown type', { section: 'RE', type: 'lease' }, invalidType],
+      ['an uppercase type without a section', { type: 'SELL' }, invalidType],
     ])('returns an error for %s and sends no request', async (_, given, message) => {
       const result = await search(given);
       expect(result.isError).toBe(true);
@@ -256,6 +259,33 @@ describe('MCP Server Tools', () => {
       const result = await search({ category: '' });
       expect(result.isError).toBeFalsy();
       expect(requestedParams().has('category')).toBe(false);
+    });
+
+    it.each(['sell', 'rent'])('sends the type %s with section RE and adds no notice', async (type) => {
+      const result = await search({ section: 'RE', type });
+      expect(result.isError).toBeFalsy();
+      expect(result.content).toHaveLength(1);
+      expect(requestedParams().get('type')).toBe(type);
+    });
+
+    it.each([{ section: 'RE' }, {}])('adds no type and no notice for an empty type with %j', async (given) => {
+      const result = await search({ ...given, type: '' });
+      expect(result.isError).toBeFalsy();
+      expect(result.content).toHaveLength(1);
+      expect(requestedParams().has('type')).toBe(false);
+    });
+
+    it.each([
+      ['no section', {}],
+      ['another section', { section: 'AU' }],
+      ['only a category', { category: '1' }],
+    ])('says that the type was ignored with %s and does not send it', async (_, given) => {
+      const result = await search({ ...given, type: 'rent' });
+      expect(result.isError).toBeFalsy();
+      const [notice, table] = (result.content as TextContent[]).map((block) => block.text);
+      expect(notice).toBe('type was ignored because it works only with section RE.');
+      expect(table.startsWith('id\t')).toBe(true);
+      expect(requestedParams().has('type')).toBe(false);
     });
   });
 

@@ -6,8 +6,8 @@ export { BazosClient } from './bazos-client.js';
 export { createServer, startServer } from './tools.js';
 export { generateUserAgent } from './user-agent.js';
 export { RateLimiter } from './rate-limiter.js';
-export { DOMAINS, SECTIONS, SORT_TYPES, DEFAULTS, LIMITS } from './config.js';
-export type { Domain, SectionCode, SortType } from './config.js';
+export { DOMAINS, SECTIONS, SORT_TYPES, AD_TYPES, DEFAULTS, LIMITS } from './config.js';
+export type { Domain, SectionCode, SortType, AdType } from './config.js';
 export type { Ad, AdDetail, Category, UserRating, SearchParams, LocationSuggestion } from './types.js';
 export {
   buildSearchUrl,
@@ -19,6 +19,7 @@ export {
   isValidSection,
   isValidCategory,
   isValidSort,
+  isValidAdType,
   isValidDomain,
 } from './utils.js';
 

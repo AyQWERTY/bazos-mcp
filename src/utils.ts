@@ -1,7 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2024 Andrij David <andrijdavid@gmail.com>
 
-import { DEFAULTS, DOMAINS, LIMITS, SECTIONS, SORT_TYPES, type Domain, type SectionCode, type SortType } from './config.js';
+import {
+  AD_TYPES,
+  DEFAULTS,
+  DOMAINS,
+  LIMITS,
+  SECTIONS,
+  SORT_TYPES,
+  type AdType,
+  type Domain,
+  type SectionCode,
+  type SortType,
+} from './config.js';
 import type { LocationSuggestion, SearchParams } from './types.js';
 
 export function buildSearchUrl(
@@ -23,6 +34,10 @@ export function buildSearchUrl(
 
   if (params.category) {
     url.searchParams.set('category', params.category);
+  }
+
+  if (params.type && params.section === 'RE') {
+    url.searchParams.set('type', params.type);
   }
 
   if (params.query) {
@@ -121,6 +136,11 @@ export function isValidCategory(category: string): boolean {
 export function isValidSort(sort: string): sort is SortType {
   const validSorts: readonly string[] = SORT_TYPES;
   return validSorts.includes(sort);
+}
+
+export function isValidAdType(type: string): type is AdType {
+  const validTypes: readonly string[] = AD_TYPES;
+  return validTypes.includes(type);
 }
 
 export function isValidDomain(domain: string): domain is Domain {

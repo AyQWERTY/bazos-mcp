@@ -14,6 +14,7 @@ MCP server for interacting with [Bazos.cz](https://www.bazos.cz), [Bazos.sk](htt
 
 - Search ads across all sections on Czech, Slovak, Austrian, and Polish Bazos.
 - Search within a subcategory, such as a car make, flats, or mountain bikes.
+- Show only real estate for sale or only for rent.
 - Search within a radius of a postcode or a city.
 - Find postcodes by place name.
 - Retrieve detailed ad information.
@@ -52,6 +53,7 @@ Arguments:
 - `domain`: `"cz"`, `"sk"`, `"at"`, or `"pl"`
 - `section`: Section code (e.g. `AU` for Auto)
 - `category`: Subcategory id from `list_categories` for the same `domain`, digits only. With `section`, a category of another section gives no ads.
+- `type`: `sell` or `rent`, for real estate. Requires section `RE`, even if `category` is a real estate category. Without section `RE`, the search ignores `type` and the answer starts with a notice.
 - `query`: Search query string
 - `price_from`: Minimum price
 - `price_to`: Maximum price
@@ -62,7 +64,7 @@ Arguments:
 - `offset`: Pagination offset (multiples of 20)
 - `limit`: Page size (multiples of 20, max 180)
 
-An unknown `section` or `sort` returns an error that lists the valid values. A `category` that is not a number also returns an error.
+An unknown `section`, `sort`, or `type` returns an error that lists the valid values. A `category` that is not a number also returns an error.
 
 Each ad has `id`, `title`, `price_formatted`, `locality`, `from`, `views`, and `url`. `from` is the publication date. For a topped ad, `from` is `TOP` because Bazos gives no publication date.
 

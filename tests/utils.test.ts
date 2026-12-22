@@ -46,6 +46,11 @@ describe('buildSearchUrl', () => {
     expect(url).toContain('longitude=16.6068');
   });
 
+  it.each([undefined, 'AU'] as const)('does not include type with section %s', (section) => {
+    const url = buildSearchUrl('https://www.bazos.cz', '/api/v1/ads.php', { section, type: 'sell' });
+    expect(url).not.toContain('type');
+  });
+
   it('does not include lat/lon when sort is not distance', () => {
     const url = buildSearchUrl('https://www.bazos.cz', '/api/v1/ads.php', {
       sort: 'date',

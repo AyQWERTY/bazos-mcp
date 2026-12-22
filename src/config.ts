@@ -38,6 +38,9 @@ export type SectionCode = keyof typeof SECTIONS;
 export const SORT_TYPES = ['date', 'price_asc', 'price_desc', 'distance'] as const;
 export type SortType = (typeof SORT_TYPES)[number];
 
+export const AD_TYPES = ['sell', 'rent'] as const;
+export type AdType = (typeof AD_TYPES)[number];
+
 export const API_PATHS = {
   ads: '/api/v1/ads.php',
   adDetail: '/api/v1/ad-detail-2.php',

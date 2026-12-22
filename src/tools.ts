@@ -8,7 +8,7 @@ import {
   ListToolsRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 import { BazosClient } from './bazos-client.js';
-import { DOMAINS, SECTIONS, SORT_TYPES, DEFAULTS, LIMITS } from './config.js';
+import { DOMAINS, SECTIONS, SORT_TYPES, AD_TYPES, DEFAULTS, LIMITS } from './config.js';
 import {
   CATEGORY_FIELDS,
   LOCATION_FIELDS,
@@ -25,6 +25,7 @@ import {
   isValidSection,
   isValidCategory,
   isValidSort,
+  isValidAdType,
   isValidDomain,
 } from './utils.js';
 
@@ -105,6 +106,11 @@ export function createServer(): Server {
                 description:
                   'Subcategory id, digits only. Get it from list_categories for the same domain, because the ids differ between domains. ' +
                   'With the section argument, a category of another section gives no ads.',
+              },
+              type: {
+                type: 'string',
+                enum: AD_TYPES,
+                description: 'Real estate ads to return: sell or rent. Requires section RE, even if category is a real estate category. Ignored without section RE.',
               },
               query: {
                 type: 'string',
@@ -273,6 +279,7 @@ export function createServer(): Server {
         const priceFrom = args?.price_from as number | undefined;
         const priceTo = args?.price_to as number | undefined;
         const sort = (args?.sort || undefined) as string | undefined;
+        const type = (args?.type || undefined) as string | undefined;
         const latitude = args?.latitude as number | undefined;
         const longitude = args?.longitude as number | undefined;
         const location = args?.location as string | undefined;
@@ -296,11 +303,16 @@ export function createServer(): Server {
           return invalidValueResult('sort', SORT_TYPES);
         }
 
+        if (type !== undefined && !isValidAdType(type)) {
+          return invalidValueResult('type', AD_TYPES);
+        }
+
         const searchParams = {
           offset: offset !== undefined ? validateOffset(offset) : DEFAULTS.offset,
           limit: limit !== undefined ? validateLimit(limit) : DEFAULTS.limit,
           section,
           category,
+          type,
           query,
           price_from: priceFrom,
           price_to: priceTo,
@@ -325,6 +337,9 @@ export function createServer(): Server {
         }
         if (sort === 'distance' && (latitude === undefined || longitude === undefined)) {
           notices.push('sort distance was not applied because it needs both latitude and longitude. The ads come in the order of sort date.');
+        }
+        if (type && section !== 'RE') {
+          notices.push('type was ignored because it works only with section RE.');
         }
 
         const ads = (await client.searchAds(domain, searchParams)).map(selectSearchAd);

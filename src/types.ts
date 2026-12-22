@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2024 Andrij David <andrijdavid@gmail.com>
 
-import type { SectionCode, SortType } from './config.js';
+import type { AdType, SectionCode, SortType } from './config.js';
 
 export interface Ad {
   id: string;
@@ -90,6 +90,7 @@ export interface SearchParams {
   limit?: number;
   section?: SectionCode;
   category?: string;
+  type?: AdType;
   query?: string;
   price_from?: number;
   price_to?: number;
