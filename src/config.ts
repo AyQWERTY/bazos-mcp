@@ -52,6 +52,7 @@ export const DEFAULTS = {
   radiusKm: 25,
   minDelayMs: 900,
   maxJitterMs: 400,
+  timeoutMs: 30_000,
 } as const;
 
 export const LIMITS = {

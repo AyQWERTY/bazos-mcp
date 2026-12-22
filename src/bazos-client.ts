@@ -18,30 +18,44 @@ export class BazosClient {
     });
   }
 
-  private async request(url: string, init?: Parameters<typeof fetch>[1]): Promise<Response> {
+  // The body is read here so that the timeout also covers a body that never ends.
+  private async request<T>(
+    url: string,
+    bodyType: 'json' | 'text',
+    init?: Parameters<typeof fetch>[1]
+  ): Promise<T> {
     await this.rateLimiter.throttle();
 
     const { userAgent, deviceId } = generateUserAgent();
+    const signal = AbortSignal.timeout(DEFAULTS.timeoutMs);
 
-    const response = await fetch(url, {
-      ...init,
-      headers: {
-        'user-agent': userAgent,
-        'x-deviceid': deviceId,
-      },
-    });
+    try {
+      const response = await fetch(url, {
+        ...init,
+        signal,
+        headers: {
+          'user-agent': userAgent,
+          'x-deviceid': deviceId,
+        },
+      });
 
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText} for ${url}`);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText} for ${url}`);
+      }
+
+      return (await response[bodyType]()) as T;
+    } catch (error) {
+      // Node 20.0 reports a timeout during the body as AbortError, not TimeoutError, so ask the signal.
+      if (signal.aborted) {
+        const seconds = DEFAULTS.timeoutMs / 1000;
+        throw new Error(`Timeout: no complete response within ${seconds} seconds for ${url}`, { cause: error });
+      }
+      throw error;
     }
-
-    return response;
   }
 
-  private async fetchJson<T>(url: string): Promise<T> {
-    const response = await this.request(url);
-    const data = (await response.json()) as T;
-    return data;
+  private fetchJson<T>(url: string): Promise<T> {
+    return this.request<T>(url, 'json');
   }
 
   getBaseUrl(domain: Domain): string {
@@ -64,11 +78,11 @@ export class BazosClient {
     const url = new URL(API_PATHS.suggestLocations, this.getBaseUrl(domain)).toString();
     // The autocomplete finds no postcode that contains a space, for example "110 00".
     const term = /^[\d\s]+$/.test(query) ? query.replace(/\s/g, '') : query;
-    const response = await this.request(url, {
+    const html = await this.request<string>(url, 'text', {
       method: 'POST',
       body: new URLSearchParams({ qnaspsc: term }),
     });
-    return parseLocationSuggestions(await response.text());
+    return parseLocationSuggestions(html);
   }
 
   async getUserRatings(domain: Domain, params: SearchParams): Promise<UserRating[]> {

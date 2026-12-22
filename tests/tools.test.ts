@@ -272,3 +272,37 @@ describe('MCP Server Tools', () => {
     });
   });
 });
+
+describe('MCP Server Tools with a request timeout', () => {
+  const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('returns an error result', async () => {
+    vi.spyOn(RateLimiter.prototype, 'throttle').mockResolvedValue();
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => realTimeout(10));
+    vi.spyOn(global, 'fetch').mockImplementation(
+      (_, init) =>
+        new Promise((_resolve, reject) => {
+          const signal = init!.signal!;
+          signal.addEventListener('abort', () => reject(signal.reason));
+        })
+    );
+    const transports = InMemoryTransport.createLinkedPair();
+    await createServer().connect(transports[0]);
+    const client = new Client({ name: 'test-client', version: '1.0.0' });
+    await client.connect(transports[1]);
+
+    const result = await client.callTool({
+      name: 'get_ad_detail',
+      arguments: { domain: 'cz', ad_id: '1' },
+    });
+
+    expect(result.isError).toBe(true);
+    expect(((result.content as CallToolResult['content'])[0] as TextContent).text).toContain(
+      'Error: Timeout: no complete response within 30 seconds for https://www.bazos.cz/'
+    );
+  });
+});

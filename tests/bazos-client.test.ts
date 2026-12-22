@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { createServer, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { BazosClient } from '../src/bazos-client.js';
+import { RateLimiter } from '../src/rate-limiter.js';
 
 describe('BazosClient', () => {
   let client: BazosClient;
@@ -107,5 +110,78 @@ describe('BazosClient', () => {
     await expect(client.suggestLocations('cz', 'Brno')).rejects.toThrow('HTTP 500');
 
     fetchSpy.mockRestore();
+  });
+});
+
+describe('BazosClient request timeout', () => {
+  const realFetch = fetch;
+  const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+  const message = 'Timeout: no complete response within 30 seconds for https://www.bazos.cz/';
+  let client: BazosClient;
+  let server: Server;
+  let respond: (response: ServerResponse) => void;
+  let headersReceived: boolean;
+
+  beforeEach(async () => {
+    client = new BazosClient();
+    headersReceived = false;
+    server = createServer((_, response) => respond(response));
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    const serverUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+    vi.spyOn(RateLimiter.prototype, 'throttle').mockResolvedValue();
+    // The signal is the real one from the platform, only with a shorter limit.
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => realTimeout(500));
+    // The client builds only Bazos URLs, so send each request to the local server.
+    vi.spyOn(global, 'fetch').mockImplementation(async (_, init) => {
+      const response = await realFetch(serverUrl, init);
+      headersReceived = true;
+      return response;
+    });
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    server.closeAllConnections();
+    await new Promise((done) => server.close(done));
+  });
+
+  it('fails when the server never answers', async () => {
+    respond = () => {};
+
+    await expect(client.searchAds('cz', {})).rejects.toThrow(message);
+    expect(headersReceived).toBe(false);
+    expect(AbortSignal.timeout).toHaveBeenCalledWith(30_000);
+  });
+
+  it.each([
+    ['JSON', () => client.searchAds('cz', {})],
+    ['text', () => client.suggestLocations('cz', 'Brno')],
+  ])('fails when a %s body never ends', async (_, call) => {
+    respond = (response) => {
+      response.writeHead(200);
+      response.write('[');
+    };
+
+    await expect(call()).rejects.toThrow(message);
+    expect(headersReceived).toBe(true);
+  });
+
+  it.each([
+    ['a dropped connection', (response: ServerResponse) => void response.destroy(), 'fetch failed'],
+    ['invalid JSON', (response: ServerResponse) => void response.end('<html>'), 'is not valid JSON'],
+  ])('keeps the error for %s', async (_, reply, expected) => {
+    respond = reply;
+
+    await expect(client.searchAds('cz', {})).rejects.toThrow(expected);
+  });
+
+  it('does not count the rate limiter wait towards the limit', async () => {
+    vi.mocked(RateLimiter.prototype.throttle).mockImplementation(
+      () => new Promise((done) => setTimeout(done, 600))
+    );
+    respond = (response) => response.end('[]');
+
+    await expect(client.searchAds('cz', {})).resolves.toEqual([]);
   });
 });
