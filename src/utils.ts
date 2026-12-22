@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2024 Andrij David <andrijdavid@gmail.com>
 
-import { DEFAULTS, DOMAINS, LIMITS, type Domain, type SectionCode, type SortType } from './config.js';
+import { DEFAULTS, DOMAINS, LIMITS, SECTIONS, SORT_TYPES, type Domain, type SectionCode, type SortType } from './config.js';
 import type { LocationSuggestion, SearchParams } from './types.js';
 
 export function buildSearchUrl(
@@ -105,15 +105,12 @@ export function validateRadius(value: number): number {
 }
 
 export function isValidSection(section: string): section is SectionCode {
-  const validSections: readonly string[] = [
-    'AU', 'DE', 'DU', 'EL', 'FO', 'HU', 'KN', 'MO', 'MT', 'NA', 'OB',
-    'PC', 'PR', 'RE', 'SL', 'SP', 'ST', 'VS', 'ZV', 'OS',
-  ];
+  const validSections: readonly string[] = Object.keys(SECTIONS);
   return validSections.includes(section);
 }
 
 export function isValidSort(sort: string): sort is SortType {
-  const validSorts: readonly string[] = ['date', 'price_asc', 'price_desc', 'distance'];
+  const validSorts: readonly string[] = SORT_TYPES;
   return validSorts.includes(sort);
 }
 

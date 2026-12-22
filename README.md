@@ -60,6 +60,8 @@ Arguments:
 - `offset`: Pagination offset (multiples of 20)
 - `limit`: Page size (multiples of 20, max 180)
 
+An unknown `section` or `sort` returns an error that lists the valid values.
+
 Each ad has `id`, `title`, `price_formatted`, `locality`, `from`, `views`, and `url`. `from` is the publication date. For a topped ad, `from` is `TOP` because Bazos gives no publication date.
 
 ### suggest_locations

@@ -23,20 +23,30 @@ const SORT_DESCRIPTION = SORT_TYPES.join(', ');
 
 const DOMAIN_CODES = Object.keys(DOMAINS);
 
+const SECTION_CODES = Object.keys(SECTIONS);
+
+const OR_LIST = new Intl.ListFormat('en', { type: 'disjunction' });
+
 const FROM_DESCRIPTION =
   'The from field is the publication date. TOP means a topped ad, for which Bazos gives no publication date.';
 
 const TSV_DESCRIPTION =
   'The result is TSV: a header row with the field names, then one row per item. Only a header row means no results.';
 
-const INVALID_DOMAIN_RESULT = {
-  content: [{ type: 'text' as const, text: 'Invalid domain. Use "cz", "sk", "at", or "pl".' }],
-  isError: true,
-};
-
 function textResult(text: string, notices: string[] = []) {
   return { content: [...notices, text].map((block) => ({ type: 'text' as const, text: block })) };
 }
+
+function errorResult(text: string) {
+  return { ...textResult(text), isError: true };
+}
+
+function invalidValueResult(argument: string, values: readonly string[]) {
+  const list = OR_LIST.format(values.map((value) => `"${value}"`));
+  return errorResult(`Invalid ${argument}. Use ${list}.`);
+}
+
+const INVALID_DOMAIN_RESULT = invalidValueResult('domain', DOMAIN_CODES);
 
 export function createServer(): Server {
   const server = new Server(
@@ -70,6 +80,7 @@ export function createServer(): Server {
               },
               section: {
                 type: 'string',
+                enum: SECTION_CODES,
                 description: `Section code. Available:\n${SECTION_DESCRIPTION}`,
               },
               query: {
@@ -86,6 +97,7 @@ export function createServer(): Server {
               },
               sort: {
                 type: 'string',
+                enum: SORT_TYPES,
                 description: `Sort type. Available: ${SORT_DESCRIPTION}. For distance, provide latitude and longitude. A location does not replace them.`,
               },
               latitude: {
@@ -211,11 +223,11 @@ export function createServer(): Server {
     try {
       if (name === 'search_ads') {
         const domain = args?.domain as string;
-        const section = args?.section as string | undefined;
+        const section = (args?.section || undefined) as string | undefined;
         const query = args?.query as string | undefined;
         const priceFrom = args?.price_from as number | undefined;
         const priceTo = args?.price_to as number | undefined;
-        const sort = args?.sort as string | undefined;
+        const sort = (args?.sort || undefined) as string | undefined;
         const latitude = args?.latitude as number | undefined;
         const longitude = args?.longitude as number | undefined;
         const location = args?.location as string | undefined;
@@ -227,25 +239,27 @@ export function createServer(): Server {
           return INVALID_DOMAIN_RESULT;
         }
 
+        if (section !== undefined && !isValidSection(section)) {
+          return invalidValueResult('section', SECTION_CODES);
+        }
+
+        if (sort !== undefined && !isValidSort(sort)) {
+          return invalidValueResult('sort', SORT_TYPES);
+        }
+
         const searchParams = {
           offset: offset !== undefined ? validateOffset(offset) : DEFAULTS.offset,
           limit: limit !== undefined ? validateLimit(limit) : DEFAULTS.limit,
+          section,
           query,
           price_from: priceFrom,
           price_to: priceTo,
+          sort,
           latitude,
           longitude,
           zip_code: location,
           distance: radiusKm,
         };
-
-        if (section && isValidSection(section)) {
-          Object.assign(searchParams, { section });
-        }
-
-        if (sort && isValidSort(sort)) {
-          Object.assign(searchParams, { sort });
-        }
 
         const notices: string[] = [];
         if (!location) {
@@ -276,15 +290,7 @@ export function createServer(): Server {
         }
 
         if (!query) {
-          return {
-            content: [
-              {
-                type: 'text',
-                text: 'Missing query.',
-              },
-            ],
-            isError: true,
-          };
+          return errorResult('Missing query.');
         }
 
         const locations = await client.suggestLocations(domain, query);
@@ -300,15 +306,7 @@ export function createServer(): Server {
         }
 
         if (!adId) {
-          return {
-            content: [
-              {
-                type: 'text',
-                text: 'Missing ad_id.',
-              },
-            ],
-            isError: true,
-          };
+          return errorResult('Missing ad_id.');
         }
 
         const detail = await client.getAdDetail(domain, adId);
@@ -336,26 +334,10 @@ export function createServer(): Server {
         return textResult(toTsv(RATING_FIELDS, ratings.map(selectRating)));
       }
 
-      return {
-        content: [
-          {
-            type: 'text',
-            text: `Unknown tool: ${name}`,
-          },
-        ],
-        isError: true,
-      };
+      return errorResult(`Unknown tool: ${name}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      return {
-        content: [
-          {
-            type: 'text',
-            text: `Error: ${message}`,
-          },
-        ],
-        isError: true,
-      };
+      return errorResult(`Error: ${message}`);
     }
   });
 

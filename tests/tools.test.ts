@@ -34,7 +34,7 @@ describe('MCP Server Tools', () => {
       arguments: { domain: 'de' },
     });
     expect(result.isError).toBe(true);
-    expect(((result.content as CallToolResult['content'])[0] as TextContent).text).toContain('Invalid domain');
+    expect(((result.content as CallToolResult['content'])[0] as TextContent).text).toBe('Invalid domain. Use "cz", "sk", "at", or "pl".');
   });
 
   it('get_ad_detail returns error for missing ad_id', async () => {
@@ -185,6 +185,52 @@ describe('MCP Server Tools', () => {
 
     it('adds no notice to a distance sort with both coordinates and no location', async () => {
       expect(await search({ sort: 'distance', ...coordinates })).toHaveLength(1);
+    });
+  });
+
+  describe('search_ads with a section or a sort', () => {
+    const invalidSection =
+      'Invalid section. Use "AU", "DE", "DU", "EL", "FO", "HU", "KN", "MO", "MT", "NA", "OB", "PC", "PR", "RE", "SL", "SP", "ST", "VS", "ZV", or "OS".';
+    const invalidSort = 'Invalid sort. Use "date", "price_asc", "price_desc", or "distance".';
+
+    beforeEach(() => {
+      vi.spyOn(RateLimiter.prototype, 'throttle').mockResolvedValue();
+      vi.spyOn(global, 'fetch').mockImplementation(() => Promise.resolve(new Response('[]')));
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    function search(args: Record<string, unknown>) {
+      return client.callTool({ name: 'search_ads', arguments: { domain: 'cz', ...args } });
+    }
+
+    const requestedParams = () => new URL(String(vi.mocked(fetch).mock.lastCall![0])).searchParams;
+
+    it.each([
+      ['an unknown section', { section: 'XX' }, invalidSection],
+      ['a lowercase section code', { section: 'au' }, invalidSection],
+      ['an unknown sort', { sort: 'price' }, invalidSort],
+    ])('returns an error for %s and sends no request', async (_, given, message) => {
+      const result = await search(given);
+      expect(result.isError).toBe(true);
+      expect(((result.content as CallToolResult['content'])[0] as TextContent).text).toBe(message);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it('sends a known section and sort', async () => {
+      const result = await search({ section: 'AU', sort: 'price_asc' });
+      expect(result.isError).toBeFalsy();
+      expect(requestedParams().get('section')).toBe('AU');
+      expect(requestedParams().get('sort')).toBe('price_asc');
+    });
+
+    it('searches with an empty section and sort as if they were not given', async () => {
+      const result = await search({ section: '', sort: '' });
+      expect(result.isError).toBeFalsy();
+      expect(requestedParams().has('section')).toBe(false);
+      expect(requestedParams().has('sort')).toBe(false);
     });
   });
 
