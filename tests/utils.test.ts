@@ -120,6 +120,24 @@ describe('parseLocationSuggestions', () => {
   it('returns an empty array without a match', () => {
     expect(parseLocationSuggestions(`</table>${table(nearMe)}`)).toEqual([]);
   });
+
+  it('returns an empty array for a "no match" answer in another language', () => {
+    const html = table('<tr><td class="act" onclick="getLocation();"><b>Anzeigen in der Nähe</b></td></tr>');
+    expect(parseLocationSuggestions(html)).toEqual([]);
+  });
+
+  it('returns an empty array for a "no match" answer with line breaks between the tags', () => {
+    const html = `</table>${table(nearMe)}`.replace(/></g, '>\n<');
+    expect(parseLocationSuggestions(html)).toEqual([]);
+  });
+
+  it.each([
+    ['an empty body', ''],
+    ['an unrelated page', '<!DOCTYPE html><html><body><table><tr><td>Maintenance</td></tr></table></body></html>'],
+    ['changed place rows', table(nearMe, '<tr><td class="act" data-psc="60200">60200 - Brno</td></tr>')],
+  ])('throws for %s', (_, html) => {
+    expect(() => parseLocationSuggestions(html)).toThrow('unexpected format');
+  });
 });
 
 describe('validateOffset', () => {

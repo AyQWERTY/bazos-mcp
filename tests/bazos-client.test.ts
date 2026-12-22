@@ -3,6 +3,8 @@ import { BazosClient } from '../src/bazos-client.js';
 
 describe('BazosClient', () => {
   let client: BazosClient;
+  const noMatch =
+    '<table cellpadding="3" cellspacing="0" class="tablenaspsc"><tr><td class="act" onclick="getLocation();"><b>Inzeráty v okolí</b></td></tr></table>';
 
   beforeEach(() => {
     client = new BazosClient();
@@ -65,7 +67,7 @@ describe('BazosClient', () => {
   });
 
   it('posts the location query as a form with the client headers', async () => {
-    const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue(new Response(''));
+    const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue(new Response(noMatch));
 
     await client.suggestLocations('pl', 'Warszawa');
 
@@ -87,7 +89,7 @@ describe('BazosClient', () => {
     ['Ceske Budejovice', 'Ceske Budejovice'],
     ['Praha 1', 'Praha 1'],
   ])('searches the location query "%s" as "%s"', async (query, sent) => {
-    const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue(new Response(''));
+    const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue(new Response(noMatch));
 
     await client.suggestLocations('cz', query);
 

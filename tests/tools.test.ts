@@ -251,6 +251,16 @@ describe('MCP Server Tools', () => {
       expect(JSON.parse(text)).toEqual([{ postcode: '60200', label: 'Brno - Brno' }]);
     });
 
+    it('returns an error for an answer in an unknown format', async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(new Response('<html><body>Maintenance</body></html>'));
+      const result = await client.callTool({
+        name: 'suggest_locations',
+        arguments: { domain: 'cz', query: 'Brno' },
+      });
+      expect(result.isError).toBe(true);
+      expect(((result.content as CallToolResult['content'])[0] as TextContent).text).toContain('unexpected format');
+    });
+
     it.each([undefined, '', '  '])('returns an error for the query %j', async (query) => {
       const result = await client.callTool({
         name: 'suggest_locations',

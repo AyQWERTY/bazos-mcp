@@ -66,6 +66,11 @@ export function buildAdDetailUrl(baseUrl: string, adId: string): string {
   return url.toString();
 }
 
+// The whole answer without a match: one table that holds only the "near me" row.
+// The row text depends on the language of the site.
+const NO_LOCATION_MATCH =
+  /^\s*(<\/table>\s*)?<table[^>]*>\s*<tr>\s*<td[^>]*onclick="getLocation\(\);"[^>]*>\s*<b>[^<]*<\/b>\s*<\/td>\s*<\/tr>\s*<\/table>\s*$/;
+
 export function parseLocationSuggestions(html: string): LocationSuggestion[] {
   const suggestions = new Map<string, LocationSuggestion>();
   // Only a place row sets a value. This skips the "near me" row, which is not a place.
@@ -75,6 +80,10 @@ export function parseLocationSuggestions(html: string): LocationSuggestion[] {
       ? text.slice(postcode.length).replace(/^\s*-\s*/, '')
       : text;
     suggestions.set(JSON.stringify([postcode, label]), { postcode, label });
+  }
+  // An empty result for changed markup or an unrelated page would say that the place does not exist.
+  if (suggestions.size === 0 && !NO_LOCATION_MATCH.test(html)) {
+    throw new Error('Bazos answered in an unexpected format, so the lookup cannot tell whether the place exists.');
   }
   return [...suggestions.values()];
 }
