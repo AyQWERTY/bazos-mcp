@@ -53,7 +53,9 @@ export const DEFAULTS = {
 } as const;
 
 export const LIMITS = {
-  maxLimit: 200,
+  // With a limit of 200, the Bazos API sends a response that never ends,
+  // so the request hangs.
+  maxLimit: 180,
   limitIncrement: 20,
   offsetIncrement: 20,
 } as const;

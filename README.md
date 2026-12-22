@@ -52,7 +52,7 @@ Arguments:
 - `sort`: `date`, `price_asc`, `price_desc`, `distance`
 - `latitude` / `longitude`: Required when sort is `distance`
 - `offset`: Pagination offset (multiples of 20)
-- `limit`: Page size (multiples of 20, max 200)
+- `limit`: Page size (multiples of 20, max 180)
 - `format`: Output format — `json` (default) or `markdown` (table)
 - `compact`: Show only essential columns — `id`, `title`, `price`, `currency`, `locality`, `url`
 

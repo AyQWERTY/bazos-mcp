@@ -8,7 +8,7 @@ import {
   ListToolsRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 import { BazosClient } from './bazos-client.js';
-import { SECTIONS, SORT_TYPES, DEFAULTS } from './config.js';
+import { SECTIONS, SORT_TYPES, DEFAULTS, LIMITS } from './config.js';
 import type { Domain } from './config.js';
 import type { Ad } from './types.js';
 import { validateOffset, validateLimit, isValidSection, isValidSort } from './utils.js';
@@ -84,7 +84,7 @@ export function createServer(): Server {
               },
               limit: {
                 type: 'number',
-                description: `Limit for pagination. Default: ${DEFAULTS.limit}. Must be a multiple of 20 up to 200.`,
+                description: `Limit for pagination. Default: ${DEFAULTS.limit}. Must be a multiple of 20 up to ${LIMITS.maxLimit}.`,
               },
               format: {
                 type: 'string',

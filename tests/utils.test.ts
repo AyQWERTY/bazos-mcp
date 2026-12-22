@@ -85,7 +85,7 @@ describe('validateLimit', () => {
   });
 
   it('clamps to max limit', () => {
-    expect(validateLimit(300)).toBe(200);
+    expect(validateLimit(300)).toBe(180);
   });
 
   it('rounds to nearest increment', () => {
