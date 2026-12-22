@@ -58,7 +58,8 @@ Arguments:
 - `offset`: Pagination offset (multiples of 20)
 - `limit`: Page size (multiples of 20, max 180)
 - `format`: Output format — `json` (default) or `markdown` (table)
-- `compact`: Show only essential columns — `id`, `title`, `price`, `currency`, `locality`, `url`
+
+Each ad has `id`, `title`, `price_formatted`, `locality`, `from`, `views`, and `url`. `from` is the publication date. For a topped ad, `from` is `TOP` because Bazos gives no publication date.
 
 ### suggest_locations
 
@@ -70,16 +71,16 @@ Arguments:
 
 ### get_ad_detail
 
-Get full details for an ad.
+Get the details of an ad. `images_count` is the number of photos. `from` is the publication date, or `TOP` for a topped ad.
 
 Arguments:
 - `domain`: `"cz"`, `"sk"`, `"at"`, or `"pl"`
 - `ad_id`: The ad ID
-- `compact`: Show only essential fields — `id`, `from`, `title`, `description`, `price`, `currency`, `locality`, `url`, `name`, `phone_id`, `email_id`, `views`, `reviews_count`
+- `include_images`: Also return the links to the photos in `images` (default `false`)
 
 ### get_user_ratings
 
-Get user ratings.
+Get user ratings. Each rating has `name`, `type`, `from`, and `message`.
 
 Arguments:
 - `domain`: `"cz"`, `"sk"`, `"at"`, or `"pl"`

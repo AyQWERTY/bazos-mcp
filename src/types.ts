@@ -46,12 +46,14 @@ export interface AdDetail {
   name: string;
   phone: string;
   phone_id: string;
-  email_id: string;
+  email_id?: string;
   zip_code: string;
   locality: string;
   latitude: string;
   longitude: string;
   category: Category;
+  // Only real estate ads have it: "sell" or "rent".
+  type?: string;
   url: string;
   top_possible: string;
   top_total: string;
@@ -70,9 +72,12 @@ export interface AdDetail {
 }
 
 export interface UserRating {
-  // The API returns an array; exact shape depends on data availability.
-  // Using a generic record for flexibility.
-  [key: string]: unknown;
+  name?: string;
+  email_id?: string;
+  phone?: string;
+  message?: string;
+  type?: string;
+  from?: string;
 }
 
 export interface LocationSuggestion {

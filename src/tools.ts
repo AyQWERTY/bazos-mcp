@@ -9,7 +9,7 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { BazosClient } from './bazos-client.js';
 import { DOMAINS, SECTIONS, SORT_TYPES, DEFAULTS, LIMITS } from './config.js';
-import type { Ad } from './types.js';
+import { SEARCH_FIELDS, selectAdDetail, selectRating, selectSearchAd } from './fields.js';
 import { validateOffset, validateLimit, isValidSection, isValidSort, isValidDomain } from './utils.js';
 
 const client = new BazosClient();
@@ -21,6 +21,9 @@ const SECTION_DESCRIPTION = Object.entries(SECTIONS)
 const SORT_DESCRIPTION = SORT_TYPES.join(', ');
 
 const DOMAIN_CODES = Object.keys(DOMAINS);
+
+const FROM_DESCRIPTION =
+  'The from field is the publication date. TOP means a topped ad, for which Bazos gives no publication date.';
 
 const INVALID_DOMAIN_RESULT = {
   content: [{ type: 'text' as const, text: 'Invalid domain. Use "cz", "sk", "at", or "pl".' }],
@@ -47,7 +50,8 @@ export function createServer(): Server {
           name: 'search_ads',
           description:
             'Search ads on Bazos.cz, Bazos.sk, Bazos.at, or Bazos.pl. ' +
-            'Returns a list of ads matching the criteria.',
+            'Returns a list of ads matching the criteria. ' +
+            FROM_DESCRIPTION,
           inputSchema: {
             type: 'object',
             properties: {
@@ -109,10 +113,6 @@ export function createServer(): Server {
                 enum: ['json', 'markdown'],
                 description: 'Output format. Default: json. Use markdown for a table.',
               },
-              compact: {
-                type: 'boolean',
-                description: 'Show only essential columns (id, title, price, currency, locality, url). Default: false.',
-              },
             },
             required: ['domain'],
           },
@@ -141,7 +141,10 @@ export function createServer(): Server {
         },
         {
           name: 'get_ad_detail',
-          description: 'Get detailed information about a specific ad by its ID.',
+          description:
+            'Get detailed information about a specific ad by its ID. ' +
+            'images_count gives the number of photos, and include_images returns the links. ' +
+            FROM_DESCRIPTION,
           inputSchema: {
             type: 'object',
             properties: {
@@ -154,9 +157,9 @@ export function createServer(): Server {
                 type: 'string',
                 description: 'The ad ID',
               },
-              compact: {
+              include_images: {
                 type: 'boolean',
-                description: 'Show only essential columns (id, from, title, description, price, currency, locality, url, name, phone_id, email_id, views, reviews_count). Default: false.',
+                description: 'Return the links to the photos in images. Default: false.',
               },
             },
             required: ['domain', 'ad_id'],
@@ -256,26 +259,14 @@ export function createServer(): Server {
         }
         const noticeBlocks = notices.map((text) => ({ type: 'text' as const, text }));
 
-        const ads = await client.searchAds(domain, searchParams);
+        const ads = (await client.searchAds(domain, searchParams)).map(selectSearchAd);
         const format = (args?.format as string | undefined) ?? 'json';
-        const compact = args?.compact === true;
-
-        const columns: (keyof Ad)[] = compact
-          ? ['id', 'title', 'price_formatted', 'currency', 'locality', 'url']
-          : ['id', 'from', 'title', 'price_formatted', 'currency', 'locality', 'topped', 'url', 'views', 'image_thumbnail', 'favourite'];
-        const filteredAds = ads.map((ad) => {
-          const result: Partial<Ad> = {};
-          for (const col of columns) {
-            result[col] = ad[col];
-          }
-          return result as Ad;
-        });
 
         if (format === 'markdown') {
-          const header = '| ' + columns.join(' | ') + ' |';
-          const sep = '|' + columns.map(() => '---').join('|') + '|';
-          const rows = filteredAds.map((ad) =>
-            '| ' + columns.map((c) => (ad[c] ?? '').toString()).join(' | ') + ' |'
+          const header = '| ' + SEARCH_FIELDS.join(' | ') + ' |';
+          const sep = '|' + SEARCH_FIELDS.map(() => '---').join('|') + '|';
+          const rows = ads.map((ad) =>
+            '| ' + SEARCH_FIELDS.map((c) => (ad[c] ?? '').toString()).join(' | ') + ' |'
           );
           return {
             content: [
@@ -293,7 +284,7 @@ export function createServer(): Server {
             ...noticeBlocks,
             {
               type: 'text',
-              text: JSON.stringify(filteredAds, null, 2),
+              text: JSON.stringify(ads, null, 2),
             },
           ],
         };
@@ -351,37 +342,12 @@ export function createServer(): Server {
         }
 
         const detail = await client.getAdDetail(domain, adId);
-        const compact = args?.compact === true;
-        if (compact) {
-          const compactDetail = {
-            id: detail.id,
-            from: detail.from,
-            title: detail.title,
-            description: detail.description,
-            price_formatted: detail.price_formatted,
-            currency: detail.currency,
-            locality: detail.locality,
-            url: detail.url,
-            name: detail.name,
-            phone_id: detail.phone_id,
-            email_id: detail.email_id,
-            views: detail.views,
-            user_reviews_count: detail.user_reviews_count,
-          };
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify(compactDetail, null, 2),
-              },
-            ],
-          };
-        }
+        const fields = selectAdDetail(detail, args?.include_images === true);
         return {
           content: [
             {
               type: 'text',
-              text: JSON.stringify(detail, null, 2),
+              text: JSON.stringify(fields, null, 2),
             },
           ],
         };
@@ -408,7 +374,7 @@ export function createServer(): Server {
           content: [
             {
               type: 'text',
-              text: JSON.stringify(ratings, null, 2),
+              text: JSON.stringify(ratings.map(selectRating), null, 2),
             },
           ],
         };

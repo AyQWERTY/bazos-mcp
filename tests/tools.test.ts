@@ -53,28 +53,15 @@ describe('MCP Server Tools', () => {
     expect(((result.content as CallToolResult['content'])[0] as TextContent).text).toContain('Invalid domain');
   });
 
-  it('search_ads with compact=true returns fewer fields in JSON', async () => {
-    const result = await client.callTool({
-      name: 'search_ads',
-      arguments: { domain: 'sk', query: 'test', limit: 5, compact: true },
-    });
-    expect(result.isError).toBeFalsy();
-    const ads = JSON.parse(((result.content as CallToolResult['content'])[0] as TextContent).text);
-    expect(ads[0]).not.toHaveProperty('image_thumbnail');
-    expect(ads[0]).not.toHaveProperty('views');
-    expect(ads[0]).toHaveProperty('id');
-    expect(ads[0]).toHaveProperty('title');
-  });
-
   it('search_ads with format=markdown returns a markdown table', async () => {
     const result = await client.callTool({
       name: 'search_ads',
-      arguments: { domain: 'sk', query: 'test', limit: 5, format: 'markdown', compact: true },
+      arguments: { domain: 'sk', query: 'test', limit: 5, format: 'markdown' },
     });
     expect(result.isError).toBeFalsy();
     const text = ((result.content as CallToolResult['content'])[0] as TextContent).text;
-    expect(text).toContain('| id | title | price_formatted | currency | locality | url |');
-    expect(text).toContain('|---|---|---|---|---|---|');
+    expect(text).toContain('| id | title | price_formatted | locality | from | views | url |');
+    expect(text).toContain('|---|---|---|---|---|---|---|');
   });
 
   it('get_ad_detail returns full details', async () => {
@@ -99,31 +86,6 @@ describe('MCP Server Tools', () => {
     expect(detail.id).toBe(adId);
     expect(detail.title).toBeDefined();
     expect(detail.description).toBeDefined();
-  });
-
-  it('get_ad_detail with compact=true returns fewer fields', async () => {
-    const search = await client.callTool({
-      name: 'search_ads',
-      arguments: { domain: 'sk', query: 'test', limit: 1 },
-    });
-    expect(search.isError).toBeFalsy();
-    const ads = JSON.parse(((search.content as CallToolResult['content'])[0] as TextContent).text);
-    if (ads.length === 0) {
-      expect(true).toBe(true); // skip if no results
-      return;
-    }
-    const adId = ads[0].id;
-
-    const result = await client.callTool({
-      name: 'get_ad_detail',
-      arguments: { domain: 'sk', ad_id: adId, compact: true },
-    });
-    expect(result.isError).toBeFalsy();
-    const detail = JSON.parse(((result.content as CallToolResult['content'])[0] as TextContent).text);
-    expect(detail.id).toBe(adId);
-    expect(detail.title).toBeDefined();
-    expect(detail.images).toBeUndefined();
-    expect(detail.category).toBeUndefined();
   });
 
   describe('search_ads with a location', () => {
