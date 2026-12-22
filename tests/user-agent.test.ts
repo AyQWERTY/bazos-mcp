@@ -1,7 +1,11 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { generateUserAgent } from '../src/user-agent.js';
 
 describe('generateUserAgent', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('returns a user agent string containing bazos', () => {
     const result = generateUserAgent();
     expect(result.userAgent).toContain('bazos');
@@ -14,11 +18,19 @@ describe('generateUserAgent', () => {
   });
 
   it('generates different UAs on subsequent calls', () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0);
     const a = generateUserAgent();
+    random.mockReturnValue(0.999999);
     const b = generateUserAgent();
-    // It is theoretically possible they collide, but extremely unlikely.
-    expect(a.userAgent).not.toBe(b.userAgent);
-    expect(a.deviceId).not.toBe(b.deviceId);
+
+    expect(a).toEqual({
+      userAgent: 'bazos/2.12.1 (cz.ackee.bazos; build:3580; android 10; model:SM-G991B) okhttp/4.8.1',
+      deviceId: '00000000',
+    });
+    expect(b).toEqual({
+      userAgent: 'bazos/2.12.1 (cz.ackee.bazos; build:3589; android 14; model:vivo X100) okhttp/4.8.1',
+      deviceId: '99999999',
+    });
   });
 
   it('contains android version', () => {
